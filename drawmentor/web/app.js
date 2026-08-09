@@ -414,8 +414,84 @@ function renderFeedback(feedback) {
       <strong>${escapeHtml(teaching.exercise.title)}</strong>
       <div>${teaching.exercise.duration_minutes} ${t("minutes")}</div>
       <ol class="steps">
-        ${teaching.exercise.steps.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}
+        ${teaching.exercise.steps.map((step) => exerciseStepItem(step)).join("")}
       </ol>
+    </div>
+  `;
+}
+
+function exerciseStepItem(step) {
+  const guide = guideForStep(step);
+  return `
+    <li class="explainable-step">
+      <details>
+        <summary>${escapeHtml(step)}</summary>
+        <div class="step-explanation">
+          ${guideDiagram(guide.kind)}
+          <p>${escapeHtml(guide.text)}</p>
+        </div>
+      </details>
+    </li>
+  `;
+}
+
+function guideForStep(step) {
+  const normalized = step.toLowerCase();
+  if (hasAny(normalized, ["צל שמוטל", "צל מוטל", "cast shadow"])) {
+    return {
+      kind: "cast-shadow",
+      text: currentLanguage === "he"
+        ? "צל מוטל הוא הצורה הכהה שנופלת על הרצפה או השולחן, לא על הקובייה עצמה. אם האור מגיע ממעלה שמאל וקדימה, הצל נמשך לצד ההפוך: בדרך כלל ימינה ואחורה/למטה על המשטח."
+        : "A cast shadow is the dark shape on the table or ground, not on the cube itself. If the light comes from upper-left/front, the shadow travels in the opposite direction, usually to the right and back/down across the surface.",
+    };
+  }
+  if (hasAny(normalized, ["הצל", "shad", "בהיר", "כהה", "dark", "light"])) {
+    return {
+      kind: "shading",
+      text: currentLanguage === "he"
+        ? "חשוב על הקובייה כשלושה משטחים שונים. המשטח שפונה אל מקור האור נשאר הכי בהיר, המשטח הצדדי מקבל אפור בינוני, והמשטח שמתרחק מהאור מקבל אפור כהה יותר. המעבר לא חייב להיות מרוח; מספיק הבדל ברור בין הפאות."
+        : "Think of the cube as three separate planes. The plane facing the light stays brightest, the side plane gets a middle gray, and the plane turned away from the light becomes darker. It does not need heavy blending; a clear value difference is enough.",
+    };
+  }
+  if (hasAny(normalized, ["פרספקט", "נקודת", "יעד", "vanishing", "perspective"])) {
+    return {
+      kind: "perspective",
+      text: currentLanguage === "he"
+        ? "בפרספקטיבה, קווים שמתרחקים מאיתנו לא נשארים מקבילים לגמרי בציור; הם כאילו מצביעים לאותה נקודה רחוקה. אפשר להאריך בעדינות את קווי העומק בדמיון ולבדוק שהם נפגשים באותו אזור."
+        : "In perspective, edges that move away from us do not stay perfectly parallel on the page; they appear to aim toward the same distant point. Lightly imagine extending the depth lines and check that they meet in the same area.",
+    };
+  }
+  if (hasAny(normalized, ["מקור האור", "light source", "אור"])) {
+    return {
+      kind: "light-source",
+      text: currentLanguage === "he"
+        ? "סימון מקור האור הוא רק תזכורת קטנה לעצמך: חץ או שמש קטנה בכיוון שממנו האור מגיע. אחרי שמסמנים אותו, כל ההצללות והצל המוטל צריכים להתנהג לפי אותו כיוון."
+        : "Marking the light source is a small reminder to yourself: an arrow or tiny sun from the direction the light comes from. Once it is marked, every shaded face and cast shadow should follow that same direction.",
+    };
+  }
+  return {
+    kind: "cube",
+    text: currentLanguage === "he"
+      ? "לפני הפרטים, בנה קובייה פשוטה עם פאה קדמית, פאה עליונה ופאה צדדית. כששלוש הפאות ברורות, קל יותר להחליט איפה האור, איפה הכהה ואיפה הצל."
+      : "Before adding details, build a simple cube with a front face, top face, and side face. Once the three planes are clear, it is easier to decide where the light, dark, and shadow belong.",
+  };
+}
+
+function hasAny(value, needles) {
+  return needles.some((needle) => value.includes(needle));
+}
+
+function guideDiagram(kind) {
+  return `
+    <div class="step-diagram step-diagram-${kind}" aria-hidden="true">
+      <span class="step-cube-front"></span>
+      <span class="step-cube-top"></span>
+      <span class="step-cube-side"></span>
+      <span class="step-light"></span>
+      <span class="step-shadow"></span>
+      <span class="step-vanish"></span>
+      <span class="step-line step-line-one"></span>
+      <span class="step-line step-line-two"></span>
     </div>
   `;
 }

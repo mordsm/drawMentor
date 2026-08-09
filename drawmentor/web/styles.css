@@ -445,6 +445,189 @@ button:hover {
   padding-left: 20px;
 }
 
+.explainable-step {
+  margin-bottom: 8px;
+  padding-inline-start: 2px;
+}
+
+.explainable-step details {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+.explainable-step details[open] {
+  background: #f6f7f4;
+  border-color: var(--line);
+}
+
+.explainable-step summary {
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.explainable-step summary::marker {
+  color: var(--accent);
+}
+
+.step-explanation {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 104px 1fr;
+  margin-top: 10px;
+}
+
+.step-explanation p {
+  margin-top: 0;
+}
+
+.step-diagram {
+  aspect-ratio: 1;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  position: relative;
+}
+
+.step-cube-front,
+.step-cube-top,
+.step-cube-side,
+.step-light,
+.step-shadow,
+.step-vanish,
+.step-line {
+  display: block;
+  position: absolute;
+}
+
+.step-cube-front,
+.step-cube-top,
+.step-cube-side {
+  border: 1px solid #59606a;
+}
+
+.step-cube-front {
+  background: #e6e0cc;
+  height: 32px;
+  left: 34px;
+  top: 42px;
+  width: 32px;
+}
+
+.step-cube-top {
+  background: #f7f2dc;
+  height: 16px;
+  left: 42px;
+  top: 27px;
+  transform: skewX(-45deg);
+  width: 32px;
+}
+
+.step-cube-side {
+  background: #b9b2a2;
+  height: 32px;
+  left: 66px;
+  top: 34px;
+  transform: skewY(-45deg);
+  width: 16px;
+}
+
+.step-light {
+  background: #b28a00;
+  height: 3px;
+  left: 13px;
+  top: 21px;
+  transform: rotate(38deg);
+  transform-origin: left center;
+  width: 43px;
+}
+
+.step-light::after {
+  border-bottom: 5px solid transparent;
+  border-left: 8px solid #b28a00;
+  border-top: 5px solid transparent;
+  content: "";
+  position: absolute;
+  right: -7px;
+  top: -4px;
+}
+
+.step-shadow {
+  background: rgba(75, 85, 99, 0.28);
+  border-radius: 50%;
+  height: 18px;
+  left: 57px;
+  top: 75px;
+  transform: skewX(-28deg);
+  width: 42px;
+}
+
+.step-vanish {
+  background: var(--accent);
+  border-radius: 50%;
+  height: 6px;
+  left: 83px;
+  top: 31px;
+  width: 6px;
+}
+
+.step-line {
+  border-top: 1px dashed #59606a;
+  transform-origin: right center;
+}
+
+.step-line-one {
+  left: 42px;
+  top: 43px;
+  transform: rotate(-11deg);
+  width: 45px;
+}
+
+.step-line-two {
+  left: 43px;
+  top: 73px;
+  transform: rotate(-40deg);
+  width: 51px;
+}
+
+.step-diagram-cube .step-light,
+.step-diagram-cube .step-shadow,
+.step-diagram-cube .step-vanish,
+.step-diagram-cube .step-line,
+.step-diagram-light-source .step-shadow,
+.step-diagram-light-source .step-vanish,
+.step-diagram-light-source .step-line,
+.step-diagram-shading .step-shadow,
+.step-diagram-shading .step-vanish,
+.step-diagram-shading .step-line,
+.step-diagram-cast-shadow .step-vanish,
+.step-diagram-cast-shadow .step-line,
+.step-diagram-perspective .step-light,
+.step-diagram-perspective .step-shadow {
+  display: none;
+}
+
+.step-diagram-shading .step-cube-top {
+  background: #faf4d8;
+}
+
+.step-diagram-shading .step-cube-front {
+  background: #d8d2bd;
+}
+
+.step-diagram-shading .step-cube-side {
+  background: #8f887d;
+}
+
+.step-diagram-perspective .step-cube-front,
+.step-diagram-perspective .step-cube-top,
+.step-diagram-perspective .step-cube-side {
+  background: transparent;
+}
+
 @media (max-width: 820px) {
   .shell,
   .student-shell {
@@ -453,5 +636,13 @@ button:hover {
 
   .row {
     grid-template-columns: 1fr;
+  }
+
+  .step-explanation {
+    grid-template-columns: 1fr;
+  }
+
+  .step-diagram {
+    max-width: 120px;
   }
 }
