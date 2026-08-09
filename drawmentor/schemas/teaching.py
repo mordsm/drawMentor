@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from drawmentor.schemas.assessment import AssessmentOutput
+
+
+class TeachingPreferences(BaseModel):
+    max_feedback_points: int = Field(default=2, ge=1, le=5)
+    detail_level: Literal["brief", "normal", "detailed"] = "brief"
+    tone: Literal["encouraging", "direct", "gentle"] = "encouraging"
+    response_language: Literal["hebrew", "english"] = "hebrew"
+    exercise_duration_minutes: int = Field(default=10, ge=1, le=60)
+    student_level: Literal["beginner", "intermediate", "advanced", "unknown"] = "unknown"
+
+
+class TeachingInput(BaseModel):
+    assessment: AssessmentOutput
+    preferences: TeachingPreferences = Field(default_factory=TeachingPreferences)
+
+
+class FeedbackPoint(BaseModel):
+    finding_id: str
+    title: str
+    explanation: str
+    practical_action: str
+
+
+class Exercise(BaseModel):
+    title: str
+    duration_minutes: int = Field(ge=1)
+    target_skill_ids: list[str]
+    steps: list[str]
+    success_criteria: list[str]
+
+
+class TeachingOutput(BaseModel):
+    strength: FeedbackPoint | None = None
+    primary_improvement: FeedbackPoint
+    optional_additional_point: FeedbackPoint | None = None
+    exercise: Exercise
+    assessment_finding_ids_used: list[str]

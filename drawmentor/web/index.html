@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>drawMentor</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="panel input-panel">
+        <header>
+          <div class="topbar">
+            <h1>drawMentor</h1>
+            <div class="topbar-actions">
+              <a class="secondary-link" href="/students.html" data-i18n="studentScreen">מסך תלמיד</a>
+              <button id="language-toggle" class="secondary-button" type="button">English</button>
+            </div>
+          </div>
+          <p data-i18n="subtitle">העלו ציור בעיפרון, תארו את התרגיל, וקבלו צעד אימון ממוקד.</p>
+        </header>
+
+        <section class="student-summary">
+          <div>
+            <span data-i18n="activeStudent">תלמיד פעיל</span>
+            <strong id="active-student-label">student-1</strong>
+          </div>
+          <a class="secondary-link" href="/students.html" data-i18n="changeStudent">החלפת תלמיד</a>
+        </section>
+
+        <form id="student-form" class="stack hidden" aria-hidden="true">
+          <label>
+            <span data-i18n="studentId">מזהה תלמיד</span>
+            <input id="student-id" name="student_id" value="student-1" required />
+          </label>
+          <div class="row">
+            <label>
+              <span data-i18n="level">רמה</span>
+              <select id="experience-level">
+                <option value="beginner" data-i18n="levelBeginner">מתחיל</option>
+                <option value="intermediate" data-i18n="levelIntermediate">בינוני</option>
+                <option value="advanced" data-i18n="levelAdvanced">מתקדם</option>
+                <option value="unknown" data-i18n="levelUnknown">לא ידוע</option>
+              </select>
+            </label>
+            <label>
+              <span data-i18n="tone">טון</span>
+              <select id="tone">
+                <option value="encouraging" data-i18n="toneEncouraging">מעודד</option>
+                <option value="gentle" data-i18n="toneGentle">עדין</option>
+                <option value="direct" data-i18n="toneDirect">ישיר</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" data-i18n="saveStudent">שמירת תלמיד</button>
+        </form>
+
+        <form id="drawing-form" class="stack">
+          <label>
+            <span data-i18n="drawingImage">תמונת הציור</span>
+            <input id="drawing-file" type="file" accept="image/jpeg,image/png,image/webp" required />
+          </label>
+          <div class="image-tools" aria-label="image preprocessing controls">
+            <button id="rotate-left" class="secondary-button" type="button" data-i18n="rotateLeft">סיבוב שמאלה</button>
+            <button id="rotate-right" class="secondary-button" type="button" data-i18n="rotateRight">סיבוב ימינה</button>
+            <button id="toggle-overlay" class="secondary-button" type="button" data-i18n="showOverlay">הצג חצי אור</button>
+            <label class="contrast-control">
+              <span data-i18n="contrast">ניגודיות</span>
+              <input id="contrast" type="range" min="80" max="140" step="5" value="105" />
+            </label>
+          </div>
+          <label>
+            <span data-i18n="exercise">תרגיל</span>
+            <textarea id="task-description" required>צייר קובייה עם מקור אור אחד.</textarea>
+          </label>
+          <label>
+            <span data-i18n="intent">כוונה</span>
+            <textarea id="student-intent">רציתי שהצורה תיראה תלת ממדית.</textarea>
+          </label>
+          <label>
+            <span data-i18n="lightSource">מקור אור</span>
+            <textarea id="light-source">מלמעלה משמאל ומקדימה, מטיל צללים למטה וימינה מהקוביות.</textarea>
+          </label>
+          <fieldset>
+            <legend data-i18n="categories">קטגוריות</legend>
+            <label><input type="checkbox" name="category" value="perspective" checked /> <span data-i18n="categoryPerspective">פרספקטיבה</span></label>
+            <label><input type="checkbox" name="category" value="light_and_shadow" checked /> <span data-i18n="categoryLight">אור וצל</span></label>
+            <label><input type="checkbox" name="category" value="line_quality" /> <span data-i18n="categoryLine">איכות קו</span></label>
+            <label><input type="checkbox" name="category" value="proportion" /> <span data-i18n="categoryProportion">פרופורציה</span></label>
+            <label><input type="checkbox" name="category" value="form" checked /> <span data-i18n="categoryForm">צורה</span></label>
+          </fieldset>
+          <button type="submit" data-i18n="uploadFeedback">העלאה וקבלת משוב</button>
+        </form>
+      </section>
+
+      <section class="panel result-panel">
+        <div id="status" class="status" data-i18n="ready">מוכן</div>
+        <div class="preview-frame">
+          <img id="preview" alt="" />
+          <canvas id="preview-canvas"></canvas>
+          <svg id="annotation-overlay" viewBox="0 0 100 100" aria-hidden="true">
+            <defs>
+              <marker id="arrowhead" markerWidth="5" markerHeight="5" refX="4" refY="2" orient="auto">
+                <path d="M0,0 L0,4 L4,2 z"></path>
+              </marker>
+            </defs>
+            <line id="light-vector" x1="8" y1="12" x2="24" y2="28"></line>
+            <line id="shadow-vector" x1="26" y1="32" x2="42" y2="48"></line>
+          </svg>
+        </div>
+        <section class="visual-guide" aria-live="polite">
+          <div class="guide-diagram" aria-hidden="true">
+            <div class="guide-cube">
+              <span class="cube-face cube-top"></span>
+              <span class="cube-face cube-front"></span>
+              <span class="cube-face cube-side"></span>
+            </div>
+            <span class="guide-light-ray"></span>
+            <span class="guide-shadow-ray"></span>
+          </div>
+          <div>
+            <h2 data-i18n="visualGuide">הסבר חזותי</h2>
+            <p data-i18n="visualGuideText">החץ הבהיר מציין את כיוון האור, והקו המקווקו מציין את כיוון הצל הצפוי. זהו מדריך נפרד ואינו מצויר על גבי העבודה שלך.</p>
+          </div>
+        </section>
+
+        <section class="result-block">
+          <h2 data-i18n="feedback">משוב</h2>
+          <div id="feedback" class="empty" data-i18n="noFeedback">אין משוב עדיין.</div>
+        </section>
+
+        <section class="result-block">
+          <h2 data-i18n="skillProgress">התקדמות מיומנויות</h2>
+          <div id="skills" class="empty" data-i18n="noSkills">אין תצפיות מיומנות עדיין.</div>
+        </section>
+
+        <section class="result-block">
+          <h2 data-i18n="recentDrawings">ציורים אחרונים</h2>
+          <div id="history" class="empty" data-i18n="noDrawings">לא נטענו ציורים.</div>
+        </section>
+      </section>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

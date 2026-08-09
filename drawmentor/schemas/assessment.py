@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class ImageReference(BaseModel):
+    image_id: str
+    storage_url: str
+    mime_type: str
+    width: int | None = None
+    height: int | None = None
+
+
+class StudentSnapshot(BaseModel):
+    experience_level: Literal["beginner", "intermediate", "advanced", "unknown"] = "unknown"
+    preferred_medium: str | None = None
+    previous_skill_scores: dict[str, float] = Field(default_factory=dict)
+
+
+class AssessmentInput(BaseModel):
+    drawing: ImageReference
+    reference_image: ImageReference | None = None
+    task_description: str
+    student_intent: str | None = None
+    light_source_position: str | None = None
+    medium: str = "pencil"
+    requested_categories: list[str] = Field(
+        default_factory=lambda: ["proportion", "line_quality", "light_and_shadow"]
+    )
+    student: StudentSnapshot
+
+
+class ImageRegion(BaseModel):
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+    width: float = Field(ge=0.0, le=1.0)
+    height: float = Field(ge=0.0, le=1.0)
+
+
+class VisualFinding(BaseModel):
+    finding_id: str
+    category: str
+    observation: str
+    interpretation: str
+    severity: Literal["info", "low", "medium", "high"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    region: ImageRegion | None = None
+    evidence: list[str] = Field(default_factory=list)
+
+
+class SkillAssessment(BaseModel):
+    skill_id: str
+    score: float = Field(ge=0.0, le=1.0)
+    confidence: float = Field(ge=0.0, le=1.0)
+    evidence_finding_ids: list[str]
+
+
+class AssessmentOutput(BaseModel):
+    detected_subject: str | None = None
+    strengths: list[VisualFinding] = Field(default_factory=list)
+    improvement_findings: list[VisualFinding] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
+    skill_assessments: list[SkillAssessment] = Field(default_factory=list)
+    primary_strength_id: str | None = None
+    primary_improvement_id: str | None = None
+    requires_clarification: bool = False
+    clarification_question: str | None = None

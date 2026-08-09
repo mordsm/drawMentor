@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>drawMentor students</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="student-shell">
+      <section class="panel student-intake-panel">
+        <header>
+          <div class="topbar">
+            <h1>קליטת תלמיד</h1>
+            <a class="secondary-link" href="/">מסך ציור</a>
+          </div>
+          <p>יוצרים או מעדכנים פרופיל תלמיד לפני העלאת ציורים וקבלת משוב.</p>
+        </header>
+
+        <form id="student-intake-form" class="stack">
+          <label>
+            <span>מזהה תלמיד</span>
+            <input id="intake-student-id" name="student_id" value="student-1" required />
+          </label>
+          <label>
+            <span>שם תצוגה</span>
+            <input id="display-name" name="display_name" placeholder="שם שיוצג במסך העבודה" />
+          </label>
+          <div class="row">
+            <label>
+              <span>רמת ניסיון</span>
+              <select id="intake-experience-level">
+                <option value="beginner">מתחיל</option>
+                <option value="intermediate">בינוני</option>
+                <option value="advanced">מתקדם</option>
+                <option value="unknown">לא ידוע</option>
+              </select>
+            </label>
+            <label>
+              <span>טון משוב</span>
+              <select id="intake-tone">
+                <option value="encouraging">מעודד</option>
+                <option value="gentle">עדין</option>
+                <option value="direct">ישיר</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            <span>מטרות לימוד</span>
+            <textarea id="learning-goals" placeholder="מטרה אחת בכל שורה"></textarea>
+          </label>
+          <div class="row">
+            <label>
+              <span>אורך משוב מועדף</span>
+              <select id="feedback-length">
+                <option value="brief">קצר</option>
+                <option value="standard">רגיל</option>
+                <option value="detailed">מפורט</option>
+              </select>
+            </label>
+            <label class="checkbox-row">
+              <input id="privacy-consent" type="checkbox" checked />
+              <span>שמירת ציורים והיסטוריית משוב</span>
+            </label>
+          </div>
+          <button type="submit">שמירת פרופיל תלמיד</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div id="student-intake-status" class="status">מוכן</div>
+        <section class="result-block">
+          <h2>פרופיל</h2>
+          <div id="student-profile-preview" class="empty">עדיין לא נטען פרופיל תלמיד.</div>
+        </section>
+        <section class="result-block">
+          <h2>המשך</h2>
+          <p>אחרי שמירת הפרופיל אפשר לחזור למסך הציור. מסך העבודה ישתמש בתלמיד הפעיל אוטומטית.</p>
+          <a class="primary-link" href="/">פתיחת מסך ציור</a>
+        </section>
+      </section>
+    </main>
+    <script src="/static/student.js"></script>
+  </body>
+</html>
