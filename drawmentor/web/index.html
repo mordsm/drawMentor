@@ -27,15 +27,17 @@
           </div>
           <div id="auth-panel" class="feedback-card hidden" aria-label="התחברות תלמיד">
             <strong id="auth-status-label">התחברות / הרשמת תלמיד (JWT)</strong>
-            <div class="row">
-              <input type="email" id="auth-email" placeholder="אימייל" autocomplete="email" />
-              <input type="password" id="auth-password" placeholder="סיסמה (8+ תווים)" autocomplete="current-password" />
-            </div>
-            <div class="row">
-              <button type="button" id="auth-login-btn">התחבר</button>
-              <button type="button" id="auth-register-btn" class="secondary-button">הרשמה חדשה</button>
-              <button type="button" id="auth-logout-btn" class="secondary-button hidden">התנתק</button>
-            </div>
+            <form id="auth-form" class="stack" onsubmit="return false;">
+              <div class="row">
+                <input type="email" id="auth-email" placeholder="אימייל" autocomplete="email" />
+                <input type="password" id="auth-password" placeholder="סיסמה (8+ תווים)" autocomplete="current-password" />
+              </div>
+              <div class="row">
+                <button type="button" id="auth-login-btn">התחבר</button>
+                <button type="button" id="auth-register-btn" class="secondary-button">הרשמה חדשה</button>
+                <button type="button" id="auth-logout-btn" class="secondary-button hidden">התנתק</button>
+              </div>
+            </form>
             <small id="auth-feedback-msg"></small>
           </div>
         </header>
@@ -330,9 +332,9 @@
         </div>
 
         <div class="rt-level-tabs" role="tablist" aria-label="רמות ליווי בזמן אמת">
-          <button type="button" class="mode-btn active" data-rt-level="1">רמה 1: שלב-אחר-שלב לפי דרישה</button>
-          <button type="button" class="mode-btn" data-rt-level="2">רמה 2: ניטור צילומים תקופתי (מצלמה)</button>
-          <button type="button" class="mode-btn" data-rt-level="3">רמה 3: מורה חי במצלמה + קול</button>
+          <button type="button" class="rt-level-btn active" data-rt-level="1">רמה 1: שלב-אחר-שלב לפי דרישה</button>
+          <button type="button" class="rt-level-btn" data-rt-level="2">רמה 2: ניטור צילומים תקופתי (מצלמה)</button>
+          <button type="button" class="rt-level-btn" data-rt-level="3">רמה 3: מורה חי במצלמה + קול</button>
         </div>
 
         <div id="rt-level-disclaimer" class="feedback-card warning-card">

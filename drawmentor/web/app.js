@@ -678,10 +678,11 @@ if (lessonSelector) {
   });
 }
 
-document.querySelectorAll(".mode-btn").forEach((btn) => {
+document.querySelectorAll(".mode-btn[data-mode]").forEach((btn) => {
   btn.addEventListener("click", async () => {
+    if (!btn.dataset.mode) return;
     activeLearningMode = btn.dataset.mode;
-    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".mode-btn[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
     try {
       await postJson(`/students/${encodeURIComponent(studentId())}/mode`, {
         learning_mode: activeLearningMode,

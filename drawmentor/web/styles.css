@@ -1020,3 +1020,19 @@ button:hover {
   justify-content: space-between;
   margin-top: 8px;
 }
+
+.rt-level-btn {
+  background: #f5f2eb;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 600;
+  padding: 8px 14px;
+}
+
+.rt-level-btn.active {
+  background: var(--accent, #256f68);
+  border-color: var(--accent, #256f68);
+  color: #fff;
+}
