@@ -106,3 +106,75 @@ class StudentLessonProgress(Base):
     teacher_decision: Mapped[str | None] = mapped_column(String(64), nullable=True)
     manual_override_used: Mapped[bool] = mapped_column(Boolean, default=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now)
+
+
+class StudentDecision(Base):
+    __tablename__ = "student_decisions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    student_id: Mapped[str] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    drawing_id: Mapped[str | None] = mapped_column(ForeignKey("drawings.id"), nullable=True, index=True)
+    lesson_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    rule_id: Mapped[str] = mapped_column(String(96), nullable=False)
+    action: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_skill_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    recommended_exercise_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    rationale_he: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_summary: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.75)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class StudentPracticeLog(Base):
+    __tablename__ = "student_practice_logs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    student_id: Mapped[str] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    drawing_id: Mapped[str | None] = mapped_column(ForeignKey("drawings.id"), nullable=True)
+    skill_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    difficulty_level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    duration_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    coaching_level: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+
+class CoachingSession(Base):
+    __tablename__ = "coaching_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    student_id: Mapped[str] = mapped_column(ForeignKey("students.id"), nullable=False, index=True)
+    level: Mapped[int] = mapped_column(Integer, nullable=False)  # 1, 2, or 3
+    skill_id: Mapped[str] = mapped_column(String(64), nullable=False, default="perspective.one_point")
+    exercise_id: Mapped[str] = mapped_column(String(128), nullable=False, default="guided_step_drill")
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    media_consent_granted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    interval_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    feedback_frequency: Mapped[str] = mapped_column(String(24), nullable=False, default="medium")
+    is_muted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    current_step_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    steps_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    state_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    total_frames_received: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_frames_analyzed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    total_interventions: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    estimated_cost_usd: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    avg_latency_ms: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
+
+
+class CoachingEvent(Base):
+    __tablename__ = "coaching_events"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey("coaching_sessions.id"), nullable=False, index=True)
+    event_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    step_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    frame_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    change_score: Mapped[float | None] = mapped_column(Float, nullable=True)
+    intervened: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    suppression_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    latency_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
+    payload_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
