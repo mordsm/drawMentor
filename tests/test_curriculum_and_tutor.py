@@ -379,10 +379,12 @@ async def async_ai_service_failure_graceful_fallback() -> None:
             requested_categories=["form", "line_quality"],
         )
     )
-    assert res.status == "success"
-    assert res.assessment is not None
-    assert res.teaching is not None
-    assert any("ai_service_unavailable_fallback" in w for w in res.warnings)
+    assert res.status == "provider_failed"
+    assert res.assessment is None
+    assert res.teaching is None
+    assert res.provider_error is not None
+    assert res.is_mock is False
+    assert any("provider_call_failed" in w for w in res.warnings)
 
 
 def test_original_image_preserved_untouched(tmp_path: Path) -> None:
