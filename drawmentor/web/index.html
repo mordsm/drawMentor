@@ -272,7 +272,10 @@
       <div class="panel">
         <div class="topbar">
           <h2>תוכנית לימודים אישית וגרף מיומנויות (Skill Graph)</h2>
-          <button type="button" id="refresh-plan-btn" class="secondary-button">רענן תוכנית ונתונים</button>
+          <div class="row">
+            <button type="button" id="start-initial-diagnostic-btn">התחל אבחון ראשוני מונחה</button>
+            <button type="button" id="refresh-plan-btn" class="secondary-button">רענן תוכנית ונתונים</button>
+          </div>
         </div>
         <div class="plan-controls-grid">
           <label>
@@ -318,6 +321,23 @@
               <button type="button" id="kb-search-btn" class="secondary-button">חיפוש</button>
             </div>
             <div id="kb-results-box" class="kb-results-box"></div>
+            <details class="feedback-card">
+              <summary><strong>הרחבת מאגר הידע (הוספת טכניקה / תרגיל / שגיאה)</strong></summary>
+              <div class="stack">
+                <div class="row">
+                  <select id="kb-add-section">
+                    <option value="techniques">טכניקה</option>
+                    <option value="exercises">תרגיל</option>
+                    <option value="common_mistakes">שגיאה נפוצה</option>
+                    <option value="teaching_rules">כלל הוראה</option>
+                  </select>
+                  <input id="kb-add-skill" type="text" placeholder="מיומנות (למשל perspective.two_point)" value="perspective.one_point" />
+                </div>
+                <input id="kb-add-title" type="text" placeholder="כותרת / תסמין בעברית" />
+                <input id="kb-add-body" type="text" placeholder="הסבר / תיקון מומלץ בעברית" />
+                <button type="button" id="kb-add-submit-btn" class="secondary-button">שמור למאגר הידע</button>
+              </div>
+            </details>
           </div>
         </div>
       </div>
@@ -378,11 +398,13 @@
             <input type="checkbox" id="rt-media-consent" />
             <span>אני מאשר/ת במפורש הפעלת מצלמה/מיקרופון לצורך ליווי הציור (מדיה לא נשמרת ללא אישור)</span>
           </label>
+          <button type="button" id="rt-preflight-btn" class="secondary-button">בדיקת מצלמה ומיקרופון (Pre-Flight)</button>
           <button type="button" id="rt-start-session-btn">התחל סשן ליווי</button>
           <button type="button" id="rt-pause-btn" class="secondary-button hidden">השהה</button>
           <button type="button" id="rt-resume-btn" class="secondary-button hidden">המשך</button>
           <button type="button" id="rt-stop-btn" class="secondary-button hidden">עצור מצלמה/מיקרופון</button>
         </div>
+        <div id="rt-preflight-report" class="feedback-card hidden" aria-live="polite"></div>
 
         <div id="rt-session-workspace" class="rt-workspace hidden">
           <div class="tutor-grid-2">

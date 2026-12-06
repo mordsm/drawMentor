@@ -15,6 +15,8 @@ from drawmentor.config import get_settings
 from drawmentor.db.session import get_db
 from drawmentor.dependencies import get_model_provider
 from drawmentor.knowledge_base import (
+    add_custom_entry,
+    delete_custom_entry,
     get_knowledge_base,
     list_common_mistakes,
     list_exercises,
@@ -82,6 +84,11 @@ class CoachingQuestionRequest(BaseModel):
 
 class CoachingSkipStepRequest(BaseModel):
     reason: str = "דילוג מודע של התלמיד"
+
+
+class CustomKBEntryRequest(BaseModel):
+    section: str  # "techniques" | "exercises" | "common_mistakes" | "teaching_rules"
+    entry: dict[str, Any]
 
 
 def _make_coaching_manager(db: Session, provider=None) -> CoachingSessionManager:
@@ -262,10 +269,48 @@ def get_student_analytics(
         "experience_level": student.experience_level,
         "skill_graph": plan["skill_graph"],
         "recurring_difficulties": plan["recurring_difficulties"],
+        "recurring_mistakes": repo.get_recurring_mistakes(student_id),
+        "skill_trends": repo.get_skill_trends(student_id),
         "practice_summary": repo.get_practice_summary(student_id),
         "same_difficulty_comparisons": repo.get_same_difficulty_comparisons(student_id),
         "decisions": decisions,
         "personalized_plan": plan,
+    }
+
+
+@tutor_router.get("/students/{student_id}/diagnostic-plan")
+def get_initial_diagnostic_plan(
+    student_id: str,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    """Guided multi-skill Initial Diagnostic intake flow for establishing baseline Skill Graph mastery."""
+    enforce_student_access(student_id, principal)
+    repo = DrawMentorRepository(db)
+    student = repo.get_student(student_id)
+    if student is None:
+        raise HTTPException(status_code=404, detail="student_not_found")
+    history = repo.skill_score_history(student_id)
+    return {
+        "student_id": student_id,
+        "completed_observations": sum(len(v) for v in history.values()),
+        "recommended_for_student": len(history) == 0,
+        "diagnosis_mode": "initial_diagnostic",
+        "title_he": "אבחון ראשוני מונחה — מיפוי נקודת הפתיחה בגרף המיומנויות",
+        "task_description_he": (
+            "צייר על דף אחד: (1) שלושה קווים ישרים בין נקודות, (2) קובייה פשוטה אחת בפרספקטיבה, "
+            "ו-(3) כוס או גליל קטן עם הצללה בסיסית מצד אחד (מקור אור משמאל למעלה)."
+        ),
+        "student_intent_he": "אבחון בסיס למיפוי רמת שליטה בקו, פרופורציה, צורות בסיסיות, פרספקטיבה ואור וצל.",
+        "light_source_position_he": "מלמעלה משמאל ומקדימה",
+        "requested_categories": [
+            "line_control",
+            "proportion",
+            "basic_shapes",
+            "perspective.one_point",
+            "light_and_shadow",
+        ],
+        "estimated_minutes": 10,
     }
 
 
@@ -303,6 +348,33 @@ def query_llm_wiki(q: str = Query(default="")) -> dict[str, Any]:
     if not q.strip():
         return bridge.status()
     return bridge.search_notes(q)
+
+
+@tutor_router.post("/knowledge-base/entries")
+def create_kb_entry(
+    request: CustomKBEntryRequest,
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    try:
+        created = add_custom_entry(request.section, request.entry)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "created", "section": request.section, "entry": created}
+
+
+@tutor_router.delete("/knowledge-base/entries/{section}/{entry_id}")
+def remove_kb_entry(
+    section: str,
+    entry_id: str,
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    try:
+        removed = delete_custom_entry(section, entry_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not removed:
+        raise HTTPException(status_code=404, detail="kb_entry_not_found")
+    return {"status": "deleted", "section": section, "entry_id": entry_id}
 
 
 # --- REAL-TIME COACHING (LEVELS 1, 2, 3) ---

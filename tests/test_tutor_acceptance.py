@@ -619,3 +619,196 @@ def test_realtime_level3_camera_voice_bargein_silence_and_fallback(tmp_path: Pat
     assert res_fail["status"] == "provider_failed"
     assert res_fail["recommended_fallback_level"] in (1, 2)
     assert len(res_fail["fallback_options"]) == 2
+
+
+# --- 10. LEVEL 2 PRIOR-FINDINGS CONTEXT + LEVEL 3 REAL LLM VOICE Q&A + FIX VERIFICATION LOOP ---
+def test_level2_prior_findings_and_level3_llm_qa_and_fix_verified(tmp_path: Path) -> None:
+    from drawmentor.coaching.session_manager import LiveTutorAnswerOutput
+
+    class SpyInteractiveProvider:
+        is_mock = False
+        model = "gpt-4.1-mini"
+
+        def __init__(self) -> None:
+            self.vision_prompts: list[str] = []
+            self.voice_prompts: list[str] = []
+            self.call_idx = 0
+
+        async def analyze_image(self, *, system_prompt: str, user_prompt: str, image_url: str, output_schema):
+            self.vision_prompts.append(user_prompt)
+            self.call_idx += 1
+            if self.call_idx == 1:
+                return AssessmentOutput(
+                    detected_subject="2pt box sketch",
+                    improvement_findings=[
+                        VisualFinding(
+                            finding_id="f-vp2-1",
+                            category="perspective.two_point",
+                            observation="הקווים האנכיים נוטים שמאלה במקום להיות ניצבים לאופק.",
+                            interpretation="יש ליישר את האנכים.",
+                            severity="medium",
+                            confidence=0.86,
+                        )
+                    ],
+                    skill_assessments=[
+                        SkillAssessment(
+                            skill_id="perspective.two_point",
+                            score=0.48,
+                            confidence=0.86,
+                            evidence_finding_ids=["f-vp2-1"],
+                        )
+                    ],
+                    primary_improvement_id="f-vp2-1",
+                )
+            return AssessmentOutput(
+                detected_subject="improved 2pt box",
+                strengths=[
+                    VisualFinding(
+                        finding_id="f-vp2-fixed",
+                        category="perspective.two_point",
+                        observation="האנכים ישרים והפאות מתכנסות בעקביות ל-VP1 ו-VP2.",
+                        interpretation="התיקון הצליח.",
+                        severity="info",
+                        confidence=0.90,
+                    )
+                ],
+                improvement_findings=[],
+                skill_assessments=[
+                    SkillAssessment(
+                        skill_id="perspective.two_point",
+                        score=0.86,
+                        confidence=0.90,
+                        evidence_finding_ids=["f-vp2-fixed"],
+                    )
+                ],
+                primary_strength_id="f-vp2-fixed",
+            )
+
+        async def generate_structured_text(self, *, system_prompt: str, user_prompt: str, output_schema):
+            self.voice_prompts.append(user_prompt)
+            if output_schema is LiveTutorAnswerOutput:
+                return LiveTutorAnswerOutput(
+                    answer_he="יישר קודם את הקו האנכי הקדמי ב-90 מעלות לקו האופק לפני שתסגור את הפאות.",
+                    show_demo=True,
+                    demo_skill_id="perspective.two_point",
+                    next_check_he="עצור מול המצלמה כשתסיים ואאמת את התיקון.",
+                )
+            return output_schema.model_validate({})
+
+    spy = SpyInteractiveProvider()
+    client = make_client(tmp_path, db_name="rt_fix_loop.db", provider=spy)
+    client.post("/students", json={"student_id": "s-fix", "experience_level": "intermediate"})
+
+    sess = client.post(
+        "/coaching/sessions",
+        json={
+            "student_id": "s-fix",
+            "level": 3,
+            "skill_id": "perspective.two_point",
+            "media_consent_granted": True,
+        },
+    ).json()
+    sid = sess["session_id"]
+
+    # Frame 1 -> proactive correction sets pending_fix_category & saves latest_findings_summary
+    r1 = client.post(
+        f"/coaching/sessions/{sid}/frame",
+        files={"file": ("f1.png", make_cube_drawing_png(1), "image/png")},
+        data={"bypass_cooldown": "true"},
+    ).json()
+    assert r1["status"] == "success"
+    assert r1["intervened"] is True
+    assert r1["intervention"]["intervention_type"] == "proactive_correction"
+
+    # Real LLM voice Q&A receives latest visual finding in prompt!
+    qa = client.post(
+        f"/coaching/sessions/{sid}/question",
+        json={"question_text": "איך אני מתקן את הנטייה?", "input_mode": "voice"},
+    ).json()
+    assert qa["status"] == "success"
+    assert qa["is_mock"] is False
+    assert "90 מעלות" in qa["answer_he"]
+    assert qa["svg_demonstration"]["stages"]
+    assert len(spy.voice_prompts) == 1
+    assert "הקווים האנכיים נוטים שמאלה" in spy.voice_prompts[0]
+
+    # Frame 2 (improved) -> prompt receives previous snapshot findings AND controller verifies the fix!
+    r2 = client.post(
+        f"/coaching/sessions/{sid}/frame",
+        files={"file": ("f2.png", make_cube_drawing_png(2), "image/png")},
+        data={"bypass_cooldown": "true"},
+    ).json()
+    assert r2["status"] == "success"
+    assert r2["intervened"] is True
+    assert r2["intervention"]["intervention_type"] == "fix_verified"
+    assert r2["intervention"]["fix_verified"] is True
+    assert len(spy.vision_prompts) == 2
+    assert "Previous snapshot findings to compare against" in spy.vision_prompts[1]
+    assert "הקווים האנכיים נוטים שמאלה" in spy.vision_prompts[1]
+
+    # Completing session automatically logs practice time
+    client.post(f"/coaching/sessions/{sid}/controls", json={"status": "completed"})
+    analytics = client.get("/students/s-fix/analytics").json()
+    assert analytics["practice_summary"]["total_practice_seconds"] >= 15
+
+
+# --- 11. MULTI-STAGE SVGs, EXTENSIBLE KB, RECURRING MISTAKES, TRENDS & DIAGNOSTIC PLAN ---
+def test_multistage_svgs_extensible_kb_mistakes_trends_and_diagnostic(tmp_path: Path) -> None:
+    for skill in ("perspective.one_point", "perspective.two_point", "perspective.three_point", "light_and_shadow", "proportion", "line_control"):
+        demo = build_skill_demonstration(skill)
+        assert len(demo["stages"]) == 3
+        assert [s["stage_number"] for s in demo["stages"]] == [1, 2, 3]
+        assert all("<svg" in s["svg"] for s in demo["stages"])
+
+    client = make_client(tmp_path, db_name="kb_diag.db")
+    client.post("/students", json={"student_id": "s-diag", "experience_level": "beginner"})
+
+    # Guided initial diagnostic plan
+    diag = client.get("/students/s-diag/diagnostic-plan").json()
+    assert diag["diagnosis_mode"] == "initial_diagnostic"
+    assert len(diag["requested_categories"]) >= 5
+
+    # Submit 2 drawings with repeated proportion issue -> recurring_mistakes + skill_trends populated
+    for i in (1, 2):
+        up = client.post(
+            "/drawings",
+            data={"student_id": "s-diag", "task_description": "Draw cup", "student_intent": "Proportion"},
+            files={"file": (f"cup_{i}.png", make_cube_drawing_png(i), "image/png")},
+        )
+        did = up.json()["drawing_id"]
+        client.post(
+            "/feedback",
+            json={
+                "request_id": f"req-diag-{i}",
+                "student_id": "s-diag",
+                "drawing_id": did,
+                "requested_categories": ["proportion"],
+                "practice_duration_seconds": 120,
+            },
+        )
+    analytics = client.get("/students/s-diag/analytics").json()
+    assert len(analytics["recurring_mistakes"]) >= 1
+    assert analytics["recurring_mistakes"][0]["skill_id"] == "proportion"
+    assert len(analytics["skill_trends"]["proportion"]) == 2
+
+    # Extensible Knowledge Base create -> search -> delete
+    created = client.post(
+        "/knowledge-base/entries",
+        json={
+            "section": "techniques",
+            "entry": {
+                "skill_id": "perspective.two_point",
+                "title_he": "בדיקת עיפרון אופקי למקביליות",
+                "summary_he": "החזק עיפרון אופקית כדי לבדוק שיפועים.",
+            },
+        },
+    )
+    assert created.status_code == 200
+    entry_id = created.json()["entry"]["id"]
+
+    found = client.get("/knowledge-base", params={"q": "בדיקת עיפרון אופקי"}).json()
+    assert any(t.get("id") == entry_id for t in found["techniques"])
+
+    deleted = client.delete(f"/knowledge-base/entries/techniques/{entry_id}")
+    assert deleted.status_code == 200
+

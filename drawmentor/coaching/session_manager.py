@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,26 @@ LATENCY_TARGET_FRAME_MS = 3500.0
 LATENCY_TARGET_VOICE_QA_MS = 1500.0
 ESTIMATED_VISION_CALL_USD = 0.0025
 ESTIMATED_TEXT_CALL_USD = 0.0006
+
+
+class LiveTutorAnswerOutput(BaseModel):
+    answer_he: str
+    show_demo: bool = False
+    demo_skill_id: str | None = None
+    next_check_he: str | None = None
+
+
+LIVE_VOICE_QA_SYSTEM_PROMPT = """
+You are DrawMentor, a live interactive personal drawing tutor speaking aloud to a student during a drawing session.
+Answer concisely in natural spoken Hebrew (2-4 short sentences max so it sounds clear over TTS).
+Strictly ground your answer in:
+- The active step goal
+- The latest verified visual findings from the student's drawing (never invent unseen defects)
+- The student's pending fix (if any) and recent conversation history
+Explain HOW to adjust and WHY, and offer to verify on camera once they try the fix.
+Set show_demo=true if a geometric SVG visual demonstration will clarify the answer.
+Return ONLY JSON matching LiveTutorAnswerOutput.
+""".strip()
 
 
 def _build_default_steps(skill_id: str, exercise_id: str | None = None) -> list[dict[str, Any]]:
@@ -141,7 +162,9 @@ class CoachingSessionManager:
             "light_source_position": light_source_position,
             "last_fingerprint": None,
             "previous_finding_keys": [],
+            "latest_findings_summary": [],
             "pending_fix_category": None,
+            "started_at_ts": time.time(),
             "last_utterance_he": f"מתחילים תרגול ברמה {level} במיומנות {self._skill_name(canon_skill)}. {steps[0]['goal_he']}",
             "camera_active": level in (2, 3) and media_consent_granted,
             "mic_active": level == 3 and media_consent_granted,
@@ -259,10 +282,23 @@ class CoachingSessionManager:
         session = self.get_session(session_id)
         state = dict(session.state_json or {})
         if status in ("active", "paused", "completed", "fallback"):
+            prev_status = session.status
             session.status = status
             if status in ("paused", "completed"):
                 state["camera_active"] = False
                 state["mic_active"] = False
+            if status == "completed" and prev_status != "completed":
+                started_ts = float(state.get("started_at_ts") or time.time())
+                elapsed_sec = max(15, int(time.time() - started_ts))
+                self.repo.save_practice_log(
+                    student_id=session.student_id,
+                    drawing_id=None,
+                    skill_id=session.skill_id,
+                    difficulty_level=2 if session.level >= 2 else 1,
+                    duration_seconds=elapsed_sec,
+                    coaching_level=session.level,
+                    notes=f"Coaching Level {session.level} session {session.id}",
+                )
         if media_consent_granted is not None:
             session.media_consent_granted = bool(media_consent_granted)
             if not media_consent_granted:
@@ -636,6 +672,7 @@ class CoachingSessionManager:
             attempt_number=max(1, session.total_frames_analyzed + 1),
             diagnosis_mode="step_check",
             step_goal=step_goal,
+            previous_findings_summary=list(state.get("latest_findings_summary", [])),
             image_local_path=image_path,
         )
 
@@ -686,6 +723,10 @@ class CoachingSessionManager:
         self.frame_store.set_last_frame(session.id, image_bytes)
         self.frame_store.set_last_analysis_ts(session.id, now_ts)
         state["last_fingerprint"] = gate.frame_fingerprint
+        state["latest_findings_summary"] = [
+            f"[{f.category}/{f.severity}] {f.observation}"
+            for f in assessment_out.improvement_findings[:3]
+        ]
         session.total_frames_analyzed += 1
         if not meta["is_mock"]:
             session.estimated_cost_usd += ESTIMATED_VISION_CALL_USD
@@ -802,24 +843,69 @@ class CoachingSessionManager:
                 **meta,
             }
 
-        # Build context-grounded answer from Knowledge Base + active step + skill graph
-        techniques = list_techniques(skill_id=session.skill_id)
-        mistakes = list_common_mistakes(skill_id=session.skill_id)
+        # Build context-grounded answer: real LLM when provider is OpenAI, deterministic KB when Mock
         skill_name = self._skill_name(session.skill_id)
-        tech_tip = techniques[0]["summary_he"] if techniques else "התחל בקווי בנייה בהירים ובדוק זוויות לפני ההדגשה."
-        mistake_tip = mistakes[0]["fix_he"] if mistakes else "בדוק צעד אחד בלבד לפני שאתה ממשיך לשלב הבא."
-
         wants_demo = any(w in q_lower for w in ("הדגמ", "תראה", "דוגמ", "קו עזר", "מגוז", "אור", "demo", "show"))
-        answer_he = (
-            f"בהקשר של השלב הנוכחי ({step_goal}) במיומנות {skill_name}: "
-            f"{tech_tip} {mistake_tip}"
-        )
-        if state.get("pending_fix_category"):
-            answer_he += " אחרי שתבצע את התיקון, עצור לרגע מול המצלמה ואבדוק איתך שהבעיה נפתרה."
+        latest_findings = list(state.get("latest_findings_summary", []))
+        conv = list(state.get("conversation_history", []))
+        demo_skill_id = session.skill_id
+
+        provider = getattr(self.teaching_agent, "provider", None)
+        if provider is not None and not getattr(provider, "is_mock", True):
+            user_prompt = (
+                f"Skill: {skill_name} ({session.skill_id})\n"
+                f"Active step goal: {step_goal}\n"
+                f"Light source: {state.get('light_source_position') or 'not specified'}\n"
+                f"Pending fix category: {state.get('pending_fix_category') or 'none'}\n"
+                f"Latest verified visual findings: {latest_findings or ['none yet']}\n"
+                f"Recent dialogue: {conv[-6:]}\n"
+                f"Student spoken/typed question: {q_clean}"
+            )
+            try:
+                llm_out = await provider.generate_structured_text(
+                    system_prompt=LIVE_VOICE_QA_SYSTEM_PROMPT,
+                    user_prompt=user_prompt,
+                    output_schema=LiveTutorAnswerOutput,
+                )
+                answer_he = llm_out.answer_he.strip()
+                if llm_out.next_check_he:
+                    answer_he = f"{answer_he} {llm_out.next_check_he.strip()}"
+                wants_demo = wants_demo or bool(llm_out.show_demo)
+                if llm_out.demo_skill_id:
+                    demo_skill_id = normalize_skill_id(llm_out.demo_skill_id)
+                session.estimated_cost_usd += ESTIMATED_TEXT_CALL_USD
+            except Exception as exc:
+                logger.exception("Live voice Q&A provider failed (explicit error, no silent mock fallback): %s", exc)
+                latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                return {
+                    "status": "provider_failed",
+                    "session_id": session.id,
+                    "step_index": session.current_step_index,
+                    "input_mode": input_mode,
+                    "question": q_clean,
+                    "provider_error": f"קריאת המודל ({meta['model_provider']}) נכשלה במענה הקולי: {exc}",
+                    "fallback_options": [
+                        {"level": 1, "label_he": "מעבר לרמה 1 — תרגול שלב-אחר-שלב לפי דרישה"},
+                        {"level": 2, "label_he": "מעבר לרמה 2 — ניטור צילומים תקופתי"},
+                    ],
+                    "latency_ms": latency_ms,
+                    **meta,
+                }
+        else:
+            techniques = list_techniques(skill_id=session.skill_id)
+            mistakes = list_common_mistakes(skill_id=session.skill_id)
+            tech_tip = techniques[0]["summary_he"] if techniques else "התחל בקווי בנייה בהירים ובדוק זוויות לפני ההדגשה."
+            mistake_tip = mistakes[0]["fix_he"] if mistakes else "בדוק צעד אחד בלבד לפני שאתה ממשיך לשלב הבא."
+            finding_ctx = f" (ממצא אחרון: {latest_findings[0]})" if latest_findings else ""
+            answer_he = (
+                f"בהקשר של השלב הנוכחי ({step_goal}) במיומנות {skill_name}{finding_ctx}: "
+                f"{tech_tip} {mistake_tip}"
+            )
+            if state.get("pending_fix_category"):
+                answer_he += " אחרי שתבצע את התיקון, עצור לרגע מול המצלמה ואבדוק איתך שהבעיה נפתרה."
 
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         state["last_utterance_he"] = answer_he
-        conv = list(state.get("conversation_history", []))
         conv.append({"role": "student", "mode": input_mode, "text": q_clean})
         conv.append({"role": "tutor", "text": answer_he})
         state["conversation_history"] = conv[-16:]
@@ -837,7 +923,7 @@ class CoachingSessionManager:
 
         demo = (
             build_skill_demonstration(
-                session.skill_id,
+                demo_skill_id,
                 light_source_position=state.get("light_source_position"),
             )
             if wants_demo or session.level == 3

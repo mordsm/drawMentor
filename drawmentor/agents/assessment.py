@@ -223,6 +223,12 @@ def build_assessment_user_prompt(
     task_desc = payload.task_description
     if payload.step_goal:
         task_desc = f"{task_desc} | Current step goal: {payload.step_goal}"
+    prior_block = (
+        f"\nPrevious snapshot findings to compare against (check if improved or worsening): "
+        f"{' | '.join(payload.previous_findings_summary)}"
+        if payload.previous_findings_summary
+        else ""
+    )
     return (
         f"Diagnosis mode: {payload.diagnosis_mode}\n"
         f"Task: {task_desc}\n"
@@ -235,6 +241,7 @@ def build_assessment_user_prompt(
         f"Student experience level: {payload.student.experience_level}\n"
         f"Previous skill scores: {payload.student.previous_skill_scores}\n"
         f"Image quality hint: {payload.image_quality_hint or 'none'}"
+        f"{prior_block}"
     )
 
 

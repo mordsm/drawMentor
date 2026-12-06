@@ -1036,3 +1036,62 @@ button:hover {
   border-color: var(--accent, #256f68);
   color: #fff;
 }
+
+.side-by-side-demo {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  margin-top: 8px;
+}
+
+.side-by-side-demo figure {
+  margin: 0;
+}
+
+.side-by-side-demo figcaption {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.side-compare-drawing {
+  position: relative;
+}
+
+.side-compare-drawing img {
+  border-radius: 8px;
+  display: block;
+  width: 100%;
+}
+
+.side-compare-overlay {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+}
+
+.side-compare-overlay svg {
+  height: 100%;
+  width: 100%;
+}
+
+.stage-demo-btns {
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+
+.fb-svg-stage-btn.active {
+  background: #256f68;
+  color: #fff;
+}
+
+.trend-list {
+  margin-top: 8px;
+}
+
+.trend-row {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+}

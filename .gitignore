@@ -7,4 +7,5 @@ __pycache__/
 .ruff_cache/
 drawmentor.db
 /data/
+drawmentor/data/knowledge_base_custom.json
 *.log

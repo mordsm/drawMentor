@@ -422,3 +422,87 @@ class DrawMentorRepository:
                 }
             )
         return comparisons
+
+    def get_skill_trends(self, student_id: str) -> dict[str, list[dict]]:
+        """Chronological score history per canonical skill for visual trend charts."""
+        from drawmentor.skill_graph import score_to_rubric
+
+        rows = (
+            self.db.execute(
+                select(models.StudentSkillObservation)
+                .where(models.StudentSkillObservation.student_id == student_id)
+                .order_by(models.StudentSkillObservation.created_at.asc())
+            )
+            .scalars()
+            .all()
+        )
+        trends: dict[str, list[dict]] = defaultdict(list)
+        for r in rows:
+            canon = normalize_skill_id(r.skill_id)
+            rubric_lvl, rubric_lbl = score_to_rubric(float(r.score))
+            trends[canon].append(
+                {
+                    "drawing_id": r.drawing_id,
+                    "score": round(float(r.score), 3),
+                    "rubric_level": rubric_lvl,
+                    "rubric_label_he": rubric_lbl,
+                    "created_at": r.created_at.isoformat() if r.created_at else None,
+                }
+            )
+        return dict(trends)
+
+    def get_recurring_mistakes(self, student_id: str) -> list[dict]:
+        """Count specific repeated visual mistake categories across persisted assessments."""
+        from drawmentor.knowledge_base import list_common_mistakes
+
+        rows = (
+            self.db.execute(
+                select(models.Assessment, models.Drawing)
+                .join(models.Drawing, models.Drawing.id == models.Assessment.drawing_id)
+                .where(models.Drawing.student_id == student_id)
+                .order_by(models.Assessment.created_at.asc())
+            )
+            .all()
+        )
+        by_skill: dict[str, dict] = {}
+        for assessment, drawing in rows:
+            payload = assessment.payload_json or {}
+            for finding in payload.get("improvement_findings", []):
+                canon = normalize_skill_id(str(finding.get("category", "line_control")))
+                bucket = by_skill.setdefault(
+                    canon,
+                    {
+                        "skill_id": canon,
+                        "occurrences": 0,
+                        "drawing_ids": [],
+                        "latest_observation": "",
+                        "high_severity_count": 0,
+                    },
+                )
+                if drawing.id not in bucket["drawing_ids"]:
+                    bucket["drawing_ids"].append(drawing.id)
+                bucket["occurrences"] += 1
+                bucket["latest_observation"] = str(finding.get("observation", ""))
+                if finding.get("severity") == "high":
+                    bucket["high_severity_count"] += 1
+
+        mistakes_out: list[dict] = []
+        for canon, info in by_skill.items():
+            if info["occurrences"] < 2:
+                continue
+            kb_matches = list_common_mistakes(skill_id=canon)
+            kb_ref = kb_matches[0] if kb_matches else None
+            mistakes_out.append(
+                {
+                    "skill_id": canon,
+                    "occurrences": info["occurrences"],
+                    "distinct_drawings": len(info["drawing_ids"]),
+                    "high_severity_count": info["high_severity_count"],
+                    "latest_observation": info["latest_observation"],
+                    "mistake_id": kb_ref["mistake_id"] if kb_ref else f"recurring_{canon}",
+                    "fix_he": kb_ref["fix_he"] if kb_ref else "פרק את התרגיל לקווי עזר בהירים ובצע בדיקה חוזרת.",
+                    "socratic_prompt_he": kb_ref["socratic_prompt_he"] if kb_ref else None,
+                }
+            )
+        mistakes_out.sort(key=lambda item: (-item["occurrences"], item["skill_id"]))
+        return mistakes_out

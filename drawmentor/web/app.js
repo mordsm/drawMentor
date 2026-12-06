@@ -66,6 +66,9 @@ let activeDemoStepIndex = 0;
 let activeLearningMode = "guided";
 let lastUploadedDrawingId = null;
 let pendingParentDrawingId = null;
+let lastUploadedStorageUrl = null;
+let pendingDiagnosisMode = "ongoing";
+let practiceSessionStartedAt = Date.now();
 
 const translations = {
   he: {
@@ -550,9 +553,11 @@ drawingForm.addEventListener("submit", async (event) => {
     }
     const drawing = await upload.json();
     lastUploadedDrawingId = drawing.drawing_id;
+    lastUploadedStorageUrl = drawing.storage_url;
     pendingParentDrawingId = null;
     if (revisionBanner) revisionBanner.classList.add("hidden");
 
+    const elapsedPracticeSec = Math.max(10, Math.round((Date.now() - practiceSessionStartedAt) / 1000));
     setStatus(t("requestingFeedback"));
     const feedback = await postJson("/feedback", {
       request_id: `req-${Date.now()}`,
@@ -564,7 +569,11 @@ drawingForm.addEventListener("submit", async (event) => {
       response_language: currentLanguage === "he" ? "hebrew" : "english",
       requested_categories: categories,
       lesson_id: activeLesson ? activeLesson.lesson_id : "w1_d1",
+      diagnosis_mode: pendingDiagnosisMode,
+      practice_duration_seconds: elapsedPracticeSec,
     });
+    pendingDiagnosisMode = "ongoing";
+    practiceSessionStartedAt = Date.now();
 
     activeStage = "feedback";
     renderLessonStage();
@@ -912,8 +921,28 @@ function renderFeedback(feedback) {
     ? `<div class="feedback-card"><strong>בדיקת הבנה:</strong><div>${escapeHtml(teaching.understanding_check_question)}</div></div>`
     : "";
 
+  const stages = feedback.svg_demonstration?.stages || [];
+  const overlaySvg = feedback.svg_demonstration?.evidence_overlay?.overlay_svg || "";
+  const studentCompareImg = lastUploadedStorageUrl
+    ? `<div class="side-compare-drawing"><img src="${escapeHtml(lastUploadedStorageUrl)}" alt="ציור התלמיד" /><div class="side-compare-overlay">${overlaySvg}</div></div>`
+    : "";
+  const stageBtnsHtml = stages.length
+    ? `<div class="row stage-demo-btns">${stages
+        .map(
+          (st, idx) =>
+            `<button type="button" class="secondary-button fb-svg-stage-btn${idx === stages.length - 1 ? " active" : ""}" data-stage-idx="${idx}">${escapeHtml(st.title_he)}</button>`,
+        )
+        .join("")}</div>`
+    : "";
   const svgDemoHtml = feedback.svg_demonstration?.svg
-    ? `<div class="feedback-card svg-demo-card"><strong>${escapeHtml(feedback.svg_demonstration.title_he || "הדגמה גאומטרית")}</strong><div class="svg-demo-wrap">${feedback.svg_demonstration.svg}</div></div>`
+    ? `<div class="feedback-card svg-demo-card">
+         <strong>${escapeHtml(feedback.svg_demonstration.title_he || "הדגמה גאומטרית והשוואה לדוגמה")}</strong>
+         ${stageBtnsHtml}
+         <div class="side-by-side-demo">
+           ${studentCompareImg ? `<figure><figcaption>הציור שלך (+ סימוני ראיות מאומתות)</figcaption>${studentCompareImg}</figure>` : ""}
+           <figure><figcaption id="fb-svg-stage-caption">הדגמה גאומטרית מדויקת</figcaption><div id="fb-svg-stage-viewport" class="svg-demo-wrap">${feedback.svg_demonstration.svg}</div></figure>
+         </div>
+       </div>`
     : "";
 
   const uncertaintiesHtml = feedback.assessment?.uncertainties?.length
@@ -968,6 +997,20 @@ function renderFeedback(feedback) {
       </ol>
     </div>
   `;
+  if (stages.length) {
+    feedbackEl.querySelectorAll(".fb-svg-stage-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.stageIdx || 0);
+        const st = stages[idx];
+        if (!st) return;
+        const vp = feedbackEl.querySelector("#fb-svg-stage-viewport");
+        const cap = feedbackEl.querySelector("#fb-svg-stage-caption");
+        if (vp) vp.innerHTML = st.svg;
+        if (cap) cap.textContent = st.title_he;
+        feedbackEl.querySelectorAll(".fb-svg-stage-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      });
+    });
+  }
   if (typeof window.refreshTutorPanels === "function") {
     window.refreshTutorPanels();
   }
@@ -1082,6 +1125,24 @@ function pointCard(label, point) {
     </div>
   `;
 }
+
+window.startGuidedInitialDiagnostic = async function startGuidedInitialDiagnostic() {
+  const sid = studentId();
+  await ensureStudentExists(sid);
+  const res = await fetch(`/students/${encodeURIComponent(sid)}/diagnostic-plan`);
+  if (!res.ok) return;
+  const diag = await res.json();
+  document.querySelector("#task-description").value = diag.task_description_he;
+  document.querySelector("#student-intent").value = diag.student_intent_he;
+  document.querySelector("#light-source").value = diag.light_source_position_he;
+  document.querySelectorAll("input[name='category']").forEach((cb) => {
+    cb.checked = true;
+  });
+  pendingDiagnosisMode = "initial_diagnostic";
+  practiceSessionStartedAt = Date.now();
+  setStatus(`אבחון ראשוני מונחה פעיל (${diag.estimated_minutes} דק') — צלם והעלה ציור בסיס למיפוי כל המיומנויות.`);
+  document.querySelector("#drawing-form")?.scrollIntoView({ behavior: "smooth" });
+};
 
 function escapeHtml(value) {
   return String(value)

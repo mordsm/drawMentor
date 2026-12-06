@@ -34,6 +34,14 @@
   const kbSearchInput = document.querySelector("#kb-search-input");
   const kbSearchBtn = document.querySelector("#kb-search-btn");
   const kbResultsBox = document.querySelector("#kb-results-box");
+  const kbAddSection = document.querySelector("#kb-add-section");
+  const kbAddSkill = document.querySelector("#kb-add-skill");
+  const kbAddTitle = document.querySelector("#kb-add-title");
+  const kbAddBody = document.querySelector("#kb-add-body");
+  const kbAddSubmitBtn = document.querySelector("#kb-add-submit-btn");
+  const startInitialDiagBtn = document.querySelector("#start-initial-diagnostic-btn");
+  const rtPreflightBtn = document.querySelector("#rt-preflight-btn");
+  const rtPreflightReport = document.querySelector("#rt-preflight-report");
   const refreshPlanBtn = document.querySelector("#refresh-plan-btn");
   const paceSelect = document.querySelector("#plan-pace-select");
   const focusSkillSelect = document.querySelector("#plan-focus-skill");
@@ -189,11 +197,38 @@
       .join("");
   }
 
+  function buildTrendSparklineSvg(points) {
+    if (!points || points.length < 2) return "";
+    const w = 130;
+    const h = 30;
+    const step = w / Math.max(1, points.length - 1);
+    const coords = points
+      .map((pt, i) => `${(i * step).toFixed(1)},${(h - Math.max(0.05, Math.min(0.95, pt.score)) * h).toFixed(1)}`)
+      .join(" ");
+    return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-label="מגמת ציון"><polyline fill="none" stroke="#256f68" stroke-width="2" points="${coords}"/></svg>`;
+  }
+
   function renderDecisionsAndPractice(analytics) {
     if (!decisionsLogBox) return;
     const prac = analytics.practice_summary || {};
     const comps = analytics.same_difficulty_comparisons || [];
     const decisions = analytics.decisions || [];
+    const mistakes = analytics.recurring_mistakes || [];
+    const trends = analytics.skill_trends || {};
+    const trendHtml = Object.entries(trends)
+      .filter(([, pts]) => pts.length >= 2)
+      .slice(0, 4)
+      .map(
+        ([sid, pts]) =>
+          `<div class="trend-row"><span>${esc(sid)} (${pts[0].score.toFixed(2)} → ${pts[pts.length - 1].score.toFixed(2)})</span>${buildTrendSparklineSvg(pts)}</div>`,
+      )
+      .join("");
+    const mistakesHtml = mistakes.length
+      ? `<div class="list-item"><strong>טעויות חוזרות שזוהו (${mistakes.length}):</strong>${mistakes
+          .slice(0, 3)
+          .map((m) => `<div>• <strong>${esc(m.skill_id)}</strong> (${m.occurrences}×): ${esc(m.fix_he)}</div>`)
+          .join("")}</div>`
+      : "";
     decisionsLogBox.className = "";
     decisionsLogBox.innerHTML = `
       <div class="list-item">
@@ -205,7 +240,9 @@
                 .join(" · ")}</div>`
             : "<div>השלם לפחות 2 ציורים באותה מיומנות להשוואה מדידה.</div>"
         }
+        ${trendHtml ? `<div class="trend-list">${trendHtml}</div>` : ""}
       </div>
+      ${mistakesHtml}
       ${
         decisions.length
           ? decisions
@@ -287,6 +324,71 @@
 
   if (refreshPlanBtn) refreshPlanBtn.addEventListener("click", refreshTutorPanels);
   if (kbSearchBtn) kbSearchBtn.addEventListener("click", () => searchKnowledge(kbSearchInput?.value || ""));
+  if (startInitialDiagBtn) {
+    startInitialDiagBtn.addEventListener("click", () => {
+      if (typeof window.startGuidedInitialDiagnostic === "function") {
+        window.startGuidedInitialDiagnostic();
+      }
+    });
+  }
+  if (kbAddSubmitBtn) {
+    kbAddSubmitBtn.addEventListener("click", async () => {
+      const section = kbAddSection?.value || "techniques";
+      const skill = kbAddSkill?.value.trim() || "line_control";
+      const title = kbAddTitle?.value.trim() || "";
+      const body = kbAddBody?.value.trim() || "";
+      if (!title || !body) return;
+      const entry =
+        section === "common_mistakes"
+          ? { skill_id: skill, symptom_he: title, fix_he: body }
+          : section === "teaching_rules"
+            ? { condition_he: title, action_he: body }
+            : section === "exercises"
+              ? { skill_id: skill, title_he: title, difficulty_level: 2, duration_minutes: 10, steps_he: [body] }
+              : { skill_id: skill, title_he: title, summary_he: body, difficulty_level: 1 };
+      const res = await fetch("/knowledge-base/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ section, entry }),
+      });
+      if (res.ok) {
+        if (kbAddTitle) kbAddTitle.value = "";
+        if (kbAddBody) kbAddBody.value = "";
+        await searchKnowledge(kbSearchInput?.value || "");
+      }
+    });
+  }
+  if (rtPreflightBtn) {
+    rtPreflightBtn.addEventListener("click", async () => {
+      if (!rtPreflightReport) return;
+      rtPreflightReport.classList.remove("hidden");
+      rtPreflightReport.textContent = "בודק מצלמה, מיקרופון, STT ו-TTS...";
+      const checks = [];
+      const hasStt = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+      checks.push(`זיהוי דיבור בדפדפן (Web Speech STT): ${hasStt ? "נתמך" : "לא נתמך (Server STT + טקסט זמינים)"}`);
+      const voices = "speechSynthesis" in window ? window.speechSynthesis.getVoices() : [];
+      const heVoices = voices.filter((v) => (v.lang || "").toLowerCase().startsWith("he"));
+      checks.push(`קריינות (TTS): ${"speechSynthesis" in window ? `נתמך (${heVoices.length} קולות עברית)` : "לא נתמך"}`);
+      if (navigator.mediaDevices?.getUserMedia) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          const vTrack = stream.getVideoTracks()[0];
+          const aTrack = stream.getAudioTracks()[0];
+          const vSettings = vTrack?.getSettings ? vTrack.getSettings() : {};
+          checks.push(`מצלמה: תקינה (${vTrack?.label || "Video"} · ${vSettings.width || "?"}x${vSettings.height || "?"})`);
+          checks.push(`מיקרופון: תקין (${aTrack?.label || "Audio"})`);
+          stream.getTracks().forEach((t) => t.stop());
+        } catch (err) {
+          checks.push(`גישה למצלמה/מיקרופון נכשלה או נדחתה: ${err.message}`);
+        }
+      } else {
+        checks.push("getUserMedia אינו זמין (נדרש localhost או HTTPS).");
+      }
+      rtPreflightReport.innerHTML = `<strong>תוצאות בדיקת חומרה (Pre-Flight):</strong><ul class="steps">${checks
+        .map((c) => `<li>${esc(c)}</li>`)
+        .join("")}</ul>`;
+    });
+  }
 
   // --- REAL-TIME COACHING STUDIO (LEVELS 1, 2, 3) ---
   const levelDisclaimers = {

@@ -334,13 +334,49 @@ def generate_evidence_overlay_svg(
     }
 
 
+def _build_progressive_stages(
+    canon_skill: str,
+    final_svg: str,
+    *,
+    light_source_position: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return 3 progressive geometric SVG stages (1: guides, 2: construction skeleton, 3: final)."""
+    if canon_skill == "perspective.two_point":
+        s1 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><line x1="12" y1="88" x2="348" y2="88" stroke="#256f68" stroke-width="1.6" stroke-dasharray="6 4"/><circle cx="32" cy="88" r="5" fill="#b65b33"/><circle cx="328" cy="88" r="5" fill="#256f68"/><line x1="180" y1="118" x2="180" y2="186" stroke="#1f2937" stroke-width="2.4"/><text x="180" y="208" font-size="11" fill="#374151" text-anchor="middle">שלב 1: קו אופק + VP1/VP2 + אנך קדמי אחד</text></svg>'''
+        s2 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><line x1="12" y1="88" x2="348" y2="88" stroke="#256f68" stroke-width="1.4" stroke-dasharray="6 4"/><line x1="180" y1="118" x2="32" y2="88" stroke="#b65b33" stroke-width="1.2" stroke-dasharray="3 3"/><line x1="180" y1="186" x2="32" y2="88" stroke="#b65b33" stroke-width="1.2" stroke-dasharray="3 3"/><line x1="180" y1="118" x2="328" y2="88" stroke="#256f68" stroke-width="1.2" stroke-dasharray="3 3"/><line x1="180" y1="186" x2="328" y2="88" stroke="#256f68" stroke-width="1.2" stroke-dasharray="3 3"/><line x1="118" y1="105" x2="118" y2="145" stroke="#1f2937" stroke-width="1.8"/><line x1="242" y1="105" x2="242" y2="145" stroke="#1f2937" stroke-width="1.8"/><line x1="180" y1="118" x2="180" y2="186" stroke="#1f2937" stroke-width="2.4"/><text x="180" y="208" font-size="11" fill="#374151" text-anchor="middle">שלב 2: קרני התכנסות לשתי הנקודות וסגירת אנכים</text></svg>'''
+    elif canon_skill == "perspective.three_point":
+        s1 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 230" width="360" height="230"><rect width="360" height="230" fill="#faf8f3" rx="10"/><line x1="12" y1="48" x2="348" y2="48" stroke="#256f68" stroke-width="1.5" stroke-dasharray="6 4"/><circle cx="30" cy="48" r="4.5" fill="#b65b33"/><circle cx="330" cy="48" r="4.5" fill="#256f68"/><circle cx="180" cy="222" r="4.5" fill="#6b46c1"/><text x="180" y="130" font-size="11" fill="#374151" text-anchor="middle">שלב 1: קו אופק גבוה + VP1, VP2 + VP3 בתחתית</text></svg>'''
+        s2 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 230" width="360" height="230"><rect width="360" height="230" fill="#faf8f3" rx="10"/><line x1="12" y1="48" x2="348" y2="48" stroke="#256f68" stroke-width="1.4" stroke-dasharray="6 4"/><line x1="180" y1="88" x2="30" y2="48" stroke="#b65b33" stroke-width="1.1" stroke-dasharray="3 3"/><line x1="180" y1="88" x2="330" y2="48" stroke="#256f68" stroke-width="1.1" stroke-dasharray="3 3"/><line x1="180" y1="88" x2="180" y2="222" stroke="#6b46c1" stroke-width="1.3" stroke-dasharray="3 3"/><line x1="120" y1="72" x2="180" y2="222" stroke="#6b46c1" stroke-width="1.1" stroke-dasharray="3 3"/><line x1="240" y1="72" x2="180" y2="222" stroke="#6b46c1" stroke-width="1.1" stroke-dasharray="3 3"/><text x="180" y="210" font-size="11" fill="#374151" text-anchor="middle">שלב 2: הובלת כל האנכים להתכנסות אחידה ב-VP3</text></svg>'''
+    elif canon_skill in ("perspective", "perspective.one_point"):
+        s1 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><line x1="16" y1="82" x2="344" y2="82" stroke="#256f68" stroke-width="1.6" stroke-dasharray="6 4"/><circle cx="180" cy="82" r="5" fill="#b65b33"/><rect x="70" y="122" width="76" height="66" fill="none" stroke="#1f2937" stroke-width="2.2"/><text x="180" y="208" font-size="11" fill="#374151" text-anchor="middle">שלב 1: קו אופק + נקודת מגוז (VP1) + פאה קדמית ישרה</text></svg>'''
+        s2 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><line x1="16" y1="82" x2="344" y2="82" stroke="#256f68" stroke-width="1.4" stroke-dasharray="6 4"/><line x1="70" y1="122" x2="180" y2="82" stroke="#b65b33" stroke-width="1.2" stroke-dasharray="3 3"/><line x1="146" y1="122" x2="180" y2="82" stroke="#b65b33" stroke-width="1.2" stroke-dasharray="3 3"/><line x1="146" y1="188" x2="180" y2="82" stroke="#b65b33" stroke-width="1.2" stroke-dasharray="3 3"/><rect x="70" y="122" width="76" height="66" fill="none" stroke="#1f2937" stroke-width="2.2"/><circle cx="180" cy="82" r="5" fill="#b65b33"/><text x="180" y="208" font-size="11" fill="#374151" text-anchor="middle">שלב 2: חיבור כל הפינות בקווי עזר בהירים אל VP1</text></svg>'''
+    elif canon_skill == "light_and_shadow":
+        from_right = any(w in (light_source_position or "").lower() for w in ("right", "ימין", "ימנית"))
+        lx = 310 if from_right else 50
+        rx = 242 if from_right else 118
+        s1 = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><circle cx="{lx}" cy="34" r="11" fill="#fbbf24" stroke="#d97706" stroke-width="2"/><line x1="{lx}" y1="46" x2="{rx}" y2="82" stroke="#d97706" stroke-width="2.5"/><polygon points="180,76 232,102 180,128 128,102" fill="none" stroke="#1f2937" stroke-width="1.8"/><polygon points="128,102 180,128 180,192 128,166" fill="none" stroke="#1f2937" stroke-width="1.8"/><polygon points="180,128 232,102 232,166 180,192" fill="none" stroke="#1f2937" stroke-width="1.8"/><text x="180" y="210" font-size="11" fill="#374151" text-anchor="middle">שלב 1: קביעת חץ מקור אור יחיד לפני כל הצללה</text></svg>'''
+        s2 = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><circle cx="{lx}" cy="34" r="11" fill="#fbbf24" stroke="#d97706" stroke-width="2"/><polygon points="180,76 232,102 180,128 128,102" fill="#faf7f0" stroke="#1f2937" stroke-width="1.8"/><polygon points="128,102 180,128 180,192 128,166" fill="{'#8b857a' if from_right else '#faf7f0'}" stroke="#1f2937" stroke-width="1.8"/><polygon points="180,128 232,102 232,166 180,192" fill="{'#faf7f0' if from_right else '#8b857a'}" stroke="#1f2937" stroke-width="1.8"/><text x="180" y="210" font-size="11" fill="#374151" text-anchor="middle">שלב 2: הפרדה ברורה ל-2 משפחות בלבד (מואר מול צל עצמי)</text></svg>'''
+    elif canon_skill in ("proportion", "composition", "observation"):
+        s1 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><rect x="130" y="34" width="100" height="150" fill="#f3eee3" stroke="#256f68" stroke-width="2" stroke-dasharray="5 3"/><line x1="180" y1="24" x2="180" y2="194" stroke="#b65b33" stroke-width="1.4" stroke-dasharray="3 3"/><text x="180" y="212" font-size="11" fill="#374151" text-anchor="middle">שלב 1: תיבת מעטפת ביחס גובה-רוחב וציר מרכזי בלבד</text></svg>'''
+        s2 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><rect x="130" y="34" width="100" height="150" fill="#f3eee3" stroke="#256f68" stroke-width="1.5" stroke-dasharray="5 3"/><line x1="124" y1="84" x2="236" y2="84" stroke="#256f68" stroke-width="1.2" stroke-dasharray="2 3"/><line x1="124" y1="134" x2="236" y2="134" stroke="#256f68" stroke-width="1.2" stroke-dasharray="2 3"/><ellipse cx="180" cy="48" rx="44" ry="12" fill="none" stroke="#9ca3af" stroke-width="1.8"/><text x="180" y="212" font-size="11" fill="#374151" text-anchor="middle">שלב 2: חלוקה לשלישים וסימון נקודות מפתח לפני מתאר</text></svg>'''
+    else:
+        s1 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><circle cx="50" cy="110" r="5" fill="#256f68"/><circle cx="310" cy="110" r="5" fill="#b65b33"/><text x="180" y="190" font-size="11" fill="#374151" text-anchor="middle">שלב 1: סימון שתי נקודות יעד ברורות לפני מתיחת הקו</text></svg>'''
+        s2 = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" width="360" height="220"><rect width="360" height="220" fill="#faf8f3" rx="10"/><line x1="50" y1="110" x2="310" y2="110" stroke="#9ca3af" stroke-width="1.4" stroke-dasharray="5 4"/><circle cx="50" cy="110" r="5" fill="#256f68"/><circle cx="310" cy="110" r="5" fill="#b65b33"/><text x="180" y="190" font-size="11" fill="#374151" text-anchor="middle">שלב 2: תרגול תנועת Ghosting פעמיים באוויר מעל הקו</text></svg>'''
+
+    return [
+        {"stage_number": 1, "title_he": "שלב 1: קווי עזר וצירים", "svg": s1},
+        {"stage_number": 2, "title_he": "שלב 2: בניית שלד ראשוני", "svg": s2},
+        {"stage_number": 3, "title_he": "שלב 3: תוצר גאומטרי מאומת", "svg": final_svg},
+    ]
+
+
 def build_skill_demonstration(
     skill_id: str,
     *,
     light_source_position: str | None = None,
     findings: list[VisualFinding] | None = None,
 ) -> dict[str, Any]:
-    """Build exact geometric SVG demonstration + evidence overlay for any Skill Graph skill."""
+    """Build exact geometric SVG demonstration + 3 progressive stages + evidence overlay."""
     canon = normalize_skill_id(skill_id)
     if canon == "perspective.two_point":
         demo = generate_perspective_2pt_svg()
@@ -365,10 +401,12 @@ def build_skill_demonstration(
         title_he = "הדגמה גאומטרית: קו רציף (Ghosting) לעומת קו קטוע"
 
     overlay = generate_evidence_overlay_svg(findings or [], light_source_position=light_source_position)
+    stages = _build_progressive_stages(canon, demo["svg"], light_source_position=light_source_position)
     return {
         "skill_id": canon,
         "title_he": title_he,
         "svg": demo["svg"],
+        "stages": stages,
         "geometry": demo["geometry"],
         "evidence_overlay": overlay,
     }

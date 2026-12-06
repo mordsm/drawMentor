@@ -36,6 +36,7 @@ class AssessmentInput(BaseModel):
     attempt_number: int = 1
     diagnosis_mode: Literal["initial_diagnostic", "ongoing", "step_check"] = "ongoing"
     step_goal: str | None = None
+    previous_findings_summary: list[str] = Field(default_factory=list)
     image_local_path: str | None = None
 
 
