@@ -17,6 +17,7 @@ class StudentSnapshot(BaseModel):
     experience_level: Literal["beginner", "intermediate", "advanced", "unknown"] = "unknown"
     preferred_medium: str | None = None
     previous_skill_scores: dict[str, float] = Field(default_factory=dict)
+    previous_skill_history: dict[str, list[float]] = Field(default_factory=dict)
 
 
 class AssessmentInput(BaseModel):
@@ -33,6 +34,9 @@ class AssessmentInput(BaseModel):
     image_quality_hint: str | None = None
     lesson_id: str | None = None
     attempt_number: int = 1
+    diagnosis_mode: Literal["initial_diagnostic", "ongoing", "step_check"] = "ongoing"
+    step_goal: str | None = None
+    image_local_path: str | None = None
 
 
 class ImageRegion(BaseModel):
@@ -51,6 +55,7 @@ class VisualFinding(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     region: ImageRegion | None = None
     evidence: list[str] = Field(default_factory=list)
+    recurrence_type: Literal["one_off", "recurring", "unknown"] = "unknown"
 
 
 class SkillAssessment(BaseModel):
@@ -70,5 +75,9 @@ class AssessmentOutput(BaseModel):
     primary_improvement_id: str | None = None
     requires_clarification: bool = False
     clarification_question: str | None = None
-    image_quality_status: Literal["ok", "blurry", "poor_lighting", "distorted_angle", "partial"] = "ok"
+    image_quality_status: Literal["ok", "blurry", "poor_lighting", "distorted_angle", "partial", "occluded"] = "ok"
     image_quality_issue: str | None = None
+    image_quality_metrics: dict | None = None
+    diagnosis_mode: Literal["initial_diagnostic", "ongoing", "step_check"] = "ongoing"
+    model_provider_mode: Literal["openai", "mock"] = "mock"
+    is_mock: bool = False

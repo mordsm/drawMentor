@@ -45,8 +45,25 @@ MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 
 @router.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "service": "drawmentor"}
+def health(provider=Depends(get_model_provider)) -> dict:
+    from drawmentor.config import get_settings
+
+    settings = get_settings()
+    is_mock = bool(getattr(provider, "is_mock", False))
+    mode = "mock" if is_mock else "openai"
+    return {
+        "status": "ok",
+        "service": "drawmentor",
+        "model_provider": mode,
+        "is_mock": is_mock,
+        "model_name": "mock-deterministic" if is_mock else settings.openai_model,
+        "openai_key_configured": bool(settings.openai_api_key),
+        "mode_label_he": (
+            "מצב בדיקות (Mock) — אינו אבחון ראייה אמיתי"
+            if is_mock
+            else f"מודל אמיתי פעיל (OpenAI: {settings.openai_model})"
+        ),
+    }
 
 
 @router.post("/students", response_model=StudentResponse)
@@ -234,11 +251,11 @@ def _parse_preprocessing_metadata(raw_metadata: str | None) -> dict | None:
 
 
 @router.post("/feedback", response_model=FeedbackResponse)
-async def request_feedback(request: FeedbackRequest, db: Session = Depends(get_db)) -> FeedbackResponse:
-    try:
-        provider = get_model_provider()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+async def request_feedback(
+    request: FeedbackRequest,
+    db: Session = Depends(get_db),
+    provider=Depends(get_model_provider),
+) -> FeedbackResponse:
     workflow = DrawingFeedbackWorkflow(
         db=db,
         assessment_agent=AssessmentAgent(provider),

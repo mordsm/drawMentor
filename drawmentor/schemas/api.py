@@ -77,14 +77,22 @@ class FeedbackRequest(BaseModel):
     )
     lesson_id: str | None = None
     image_quality_hint: str | None = None
+    diagnosis_mode: str = "ongoing"
+    practice_duration_seconds: int | None = None
 
 
 class FeedbackResponse(BaseModel):
     request_id: str
     trace_id: str
     status: str
+    model_provider: str = "mock"
+    is_mock: bool = False
+    model_name: str | None = None
+    provider_error: str | None = None
     assessment: AssessmentOutput | None = None
     teaching: TeachingOutput | None = None
+    decision: dict | None = None
+    svg_demonstration: dict | None = None
     clarification_question: str | None = None
     warnings: list[str] = Field(default_factory=list)
 

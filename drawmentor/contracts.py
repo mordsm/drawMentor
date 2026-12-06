@@ -25,7 +25,7 @@ class AgentRequest(BaseModel, Generic[InputT]):
 class AgentResponse(BaseModel, Generic[OutputT]):
     agent_name: str
     status: str
-    payload: OutputT
+    payload: OutputT | None = None
     confidence: float = Field(ge=0.0, le=1.0)
     warnings: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
