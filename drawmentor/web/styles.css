@@ -1011,3 +1011,12 @@ button:hover {
   background: #eef7f5;
   border-color: #256f68;
 }
+
+.prod-auth-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: 8px;
+}

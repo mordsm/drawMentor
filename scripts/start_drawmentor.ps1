@@ -12,10 +12,16 @@ if (-not (Test-Path $VenvPython)) {
     throw "Virtual environment not found at $VenvPython"
 }
 
-Write-Host "[drawMentor] Running Alembic migrations..."
-& $VenvPython -m alembic upgrade head
+Write-Host "[drawMentor] Ensuring database schema and Alembic state..."
+& $VenvPython -c "import sqlite3, os; from drawmentor.db.session import init_db; init_db(); db='drawmentor.db'; c=sqlite3.connect(db); tbls={r[0] for r in c.execute('SELECT name FROM sqlite_master WHERE type=?', ('table',))}; print('NEEDS_STAMP' if ('students' in tbls and 'alembic_version' not in tbls) else 'RUN_UPGRADE')" | ForEach-Object {
+    if ($_ -eq "NEEDS_STAMP") {
+        & $VenvPython -m alembic stamp head
+    } elseif ($_ -eq "RUN_UPGRADE") {
+        & $VenvPython -m alembic upgrade head
+    }
+}
 if ($LASTEXITCODE -ne 0) {
-    throw "Alembic upgrade failed with exit code $LASTEXITCODE"
+    throw "Database schema initialization failed with exit code $LASTEXITCODE"
 }
 
 Write-Host "[drawMentor] Starting uvicorn on http://${BindHost}:${Port} ..."

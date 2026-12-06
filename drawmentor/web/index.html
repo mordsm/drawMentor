@@ -21,6 +21,23 @@
           <div id="model-mode-banner" class="model-mode-banner" role="status" aria-live="polite">
             טוען סטטוס מודל...
           </div>
+          <div id="prod-auth-bar" class="prod-auth-bar">
+            <span id="metrics-summary-badge" class="badge">תקציב AI יומי: טוען...</span>
+            <button type="button" id="toggle-auth-panel-btn" class="secondary-button">כניסה / הרשמה</button>
+          </div>
+          <div id="auth-panel" class="feedback-card hidden" aria-label="התחברות תלמיד">
+            <strong id="auth-status-label">התחברות / הרשמת תלמיד (JWT)</strong>
+            <div class="row">
+              <input type="email" id="auth-email" placeholder="אימייל" autocomplete="email" />
+              <input type="password" id="auth-password" placeholder="סיסמה (8+ תווים)" autocomplete="current-password" />
+            </div>
+            <div class="row">
+              <button type="button" id="auth-login-btn">התחבר</button>
+              <button type="button" id="auth-register-btn" class="secondary-button">הרשמה חדשה</button>
+              <button type="button" id="auth-logout-btn" class="secondary-button hidden">התנתק</button>
+            </div>
+            <small id="auth-feedback-msg"></small>
+          </div>
         </header>
 
         <section class="student-summary">
@@ -387,6 +404,7 @@
                 <canvas id="rt-capture-canvas" class="hidden"></canvas>
                 <div class="rt-voice-controls" id="rt-level3-voice-controls">
                   <button type="button" id="rt-mic-btn">דבר אל המורה (STT)</button>
+                  <button type="button" id="rt-server-stt-btn" class="secondary-button">הקלטה לשרת (Server STT)</button>
                   <button type="button" id="rt-barge-in-btn" class="secondary-button">קטיעת דיבור (Barge-in)</button>
                   <button type="button" id="rt-repeat-btn" class="secondary-button">חזור על ההנחיה</button>
                   <button type="button" id="rt-mute-btn" class="secondary-button">השתק קול</button>

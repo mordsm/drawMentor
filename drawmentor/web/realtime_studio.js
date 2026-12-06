@@ -1,6 +1,33 @@
 /* DrawMentor Personal Tutor Panels + 3-Level Real-Time Coaching Studio */
 (function () {
+  // Automatically attach Bearer token to same-origin fetch requests when signed in
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const token = localStorage.getItem("drawmentor-jwt");
+    if (token && typeof input === "string" && input.startsWith("/")) {
+      const headers = new Headers(init.headers || {});
+      if (!headers.has("Authorization")) {
+        headers.set("Authorization", `Bearer ${token}`);
+      }
+      init = { ...init, headers };
+    }
+    return _origFetch(input, init);
+  };
+
   const modelBanner = document.querySelector("#model-mode-banner");
+  const metricsSummaryBadge = document.querySelector("#metrics-summary-badge");
+  const toggleAuthPanelBtn = document.querySelector("#toggle-auth-panel-btn");
+  const authPanel = document.querySelector("#auth-panel");
+  const authStatusLabel = document.querySelector("#auth-status-label");
+  const authEmailInput = document.querySelector("#auth-email");
+  const authPasswordInput = document.querySelector("#auth-password");
+  const authLoginBtn = document.querySelector("#auth-login-btn");
+  const authRegisterBtn = document.querySelector("#auth-register-btn");
+  const authLogoutBtn = document.querySelector("#auth-logout-btn");
+  const authFeedbackMsg = document.querySelector("#auth-feedback-msg");
+  const rtServerSttBtn = document.querySelector("#rt-server-stt-btn");
+  let mediaRecorder = null;
+  let audioChunks = [];
   const planBox = document.querySelector("#personalized-plan-box");
   const skillGraphGrid = document.querySelector("#skill-graph-grid");
   const decisionsLogBox = document.querySelector("#decisions-log-box");
@@ -504,7 +531,9 @@
 
       if (selectedRtLevel === 3) {
         const proto = window.location.protocol === "https:" ? "wss" : "ws";
-        wsConn = new WebSocket(`${proto}://${window.location.host}/ws/coaching/${encodeURIComponent(session.session_id)}`);
+        const jwt = localStorage.getItem("drawmentor-jwt");
+        const tokenQs = jwt ? `?token=${encodeURIComponent(jwt)}` : "";
+        wsConn = new WebSocket(`${proto}://${window.location.host}/ws/coaching/${encodeURIComponent(session.session_id)}${tokenQs}`);
         wsConn.onmessage = (evt) => {
           const msg = JSON.parse(evt.data);
           if (msg.type === "frame_result") handleFrameResponse(msg);
@@ -638,8 +667,121 @@
     if (rtLiveMessage) rtLiveMessage.textContent = "מקשיב לשאלה שלך בעברית...";
   });
 
+  async function loadAuthAndMetrics() {
+    try {
+      const meRes = await fetch("/auth/me");
+      if (meRes.ok) {
+        const me = await meRes.json();
+        if (me.authenticated) {
+          if (authStatusLabel) authStatusLabel.textContent = `מחובר: ${me.email || me.student_id}`;
+          authLogoutBtn?.classList.remove("hidden");
+          if (me.student_id) {
+            localStorage.setItem("drawmentor-student-id", me.student_id);
+            const sidInput = document.querySelector("#student-id");
+            if (sidInput) sidInput.value = me.student_id;
+          }
+        } else if (me.auth_mode === "token") {
+          authPanel?.classList.remove("hidden");
+          if (authStatusLabel) authStatusLabel.textContent = "מצב ייצור מאובטח — נדרשת התחברות";
+        }
+      }
+      const mRes = await fetch("/metrics");
+      if (mRes.ok && metricsSummaryBadge) {
+        const m = await mRes.json();
+        const u = m.usage || {};
+        metricsSummaryBadge.textContent = `תקציב AI יומי: $${(u.daily_spend_usd || 0).toFixed(4)} / $${(u.daily_budget_usd || 2).toFixed(2)} · Auth: ${m.auth_mode}`;
+      }
+    } catch {}
+  }
+
+  toggleAuthPanelBtn?.addEventListener("click", () => authPanel?.classList.toggle("hidden"));
+
+  async function doAuth(endpoint) {
+    const email = authEmailInput?.value.trim() || "";
+    const password = authPasswordInput?.value || "";
+    if (!email || password.length < 8) {
+      if (authFeedbackMsg) authFeedbackMsg.textContent = "הזן אימייל וסיסמה באורך 8 תווים לפחות.";
+      return;
+    }
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (authFeedbackMsg) authFeedbackMsg.textContent = `שגיאה: ${data.detail || res.status}`;
+      return;
+    }
+    localStorage.setItem("drawmentor-jwt", data.access_token);
+    localStorage.setItem("drawmentor-student-id", data.student_id);
+    if (authFeedbackMsg) authFeedbackMsg.textContent = `התחברת בהצלחה בתור ${data.student_id}`;
+    await loadAuthAndMetrics();
+    await refreshTutorPanels();
+  }
+
+  authLoginBtn?.addEventListener("click", () => doAuth("/auth/login"));
+  authRegisterBtn?.addEventListener("click", () => doAuth("/auth/register"));
+  authLogoutBtn?.addEventListener("click", () => {
+    localStorage.removeItem("drawmentor-jwt");
+    authLogoutBtn.classList.add("hidden");
+    if (authStatusLabel) authStatusLabel.textContent = "התנתקת מהמערכת.";
+    loadAuthAndMetrics();
+  });
+
+  // Level 3 Server-Side STT Recorder (MediaRecorder -> POST /coaching/sessions/{id}/transcribe)
+  rtServerSttBtn?.addEventListener("click", async () => {
+    if (!activeSession) return;
+    if (mediaRecorder && mediaRecorder.state === "recording") {
+      mediaRecorder.stop();
+      rtServerSttBtn.textContent = "הקלטה לשרת (Server STT)";
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (rtLiveMessage) rtLiveMessage.textContent = "הקלטת מיקרופון אינה נתמכת בדפדפן זה — השתמש בשאלת טקסט.";
+      return;
+    }
+    try {
+      stopSpeechBargeIn();
+      const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunks = [];
+      mediaRecorder = new MediaRecorder(audioStream);
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) audioChunks.push(e.data);
+      };
+      mediaRecorder.onstop = async () => {
+        audioStream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(audioChunks, { type: "audio/webm" });
+        const fd = new FormData();
+        fd.append("file", blob, "voice.webm");
+        fd.append("language", "he");
+        fd.append("ask_immediately", "true");
+        const res = await fetch(`/coaching/sessions/${encodeURIComponent(activeSession.session_id)}/transcribe`, {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (data.tutor_response) {
+          if (rtLiveMessage) rtLiveMessage.textContent = `[תמלול: "${data.stt.transcript}"] ${data.tutor_response.answer_he}`;
+          if (data.tutor_response.svg_demonstration?.svg && rtDemoSvg) {
+            rtDemoSvg.innerHTML = data.tutor_response.svg_demonstration.svg;
+          }
+          if (data.tutor_response.speech_text_he) speakHebrew(data.tutor_response.speech_text_he);
+        } else if (rtLiveMessage) {
+          rtLiveMessage.textContent = `Server STT (${data.stt?.status || "error"}): ${data.stt?.error || "לא התקבל תמלול."}`;
+        }
+      };
+      mediaRecorder.start();
+      rtServerSttBtn.textContent = "עצור ושלח הקלטה";
+      if (rtLiveMessage) rtLiveMessage.textContent = "מקליט שאלה לשרת... לחץ שוב כדי לשלוח.";
+    } catch (err) {
+      if (rtLiveMessage) rtLiveMessage.textContent = `שגיאת מיקרופון: ${err.message}`;
+    }
+  });
+
   // Initial boot
   loadModelStatus();
+  loadAuthAndMetrics();
   refreshTutorPanels();
   searchKnowledge("");
 })();
