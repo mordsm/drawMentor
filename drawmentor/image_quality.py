@@ -1,11 +1,20 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import math
 import struct
 import zlib
 from dataclasses import dataclass, field
 from typing import Literal
+
+try:
+    from PIL import Image as _PILImage
+
+    HAS_PILLOW = True
+except ImportError:  # pragma: no cover
+    _PILImage = None
+    HAS_PILLOW = False
 
 QualityStatus = Literal["ok", "blurry", "poor_lighting", "distorted_angle", "partial", "occluded"]
 
@@ -146,6 +155,41 @@ def parse_image_dimensions(data: bytes) -> tuple[int, int] | None:
     return None
 
 
+def decode_image_grayscale(data: bytes, max_dim: int = 160) -> tuple[int, int, list[list[float]], str] | None:
+    """Decode PNG, JPEG, or WebP to a downsampled grayscale grid (0..255).
+
+    Uses Pillow when installed (full JPEG/WebP/PNG support) and falls back cleanly
+    to the built-in pure-Python PNG decoder when Pillow is absent.
+    """
+    if HAS_PILLOW and _PILImage is not None and len(data) >= 12:
+        try:
+            with _PILImage.open(io.BytesIO(data)) as img:
+                orig_w, orig_h = img.size
+                if orig_w <= 0 or orig_h <= 0:
+                    return None
+                gray = img.convert("L")
+                scale = max(1.0, max(orig_w, orig_h) / float(max_dim))
+                new_w = max(1, int(round(orig_w / scale)))
+                new_h = max(1, int(round(orig_h / scale)))
+                if new_w != orig_w or new_h != orig_h:
+                    gray = gray.resize((new_w, new_h))
+                pixel_getter = getattr(gray, "get_flattened_data", gray.getdata)
+                pixels = list(pixel_getter())
+                grid = [
+                    [float(pixels[r * new_w + c]) for c in range(new_w)]
+                    for r in range(new_h)
+                ]
+                return orig_w, orig_h, grid, "pillow_pixels"
+        except Exception:
+            pass
+
+    png_dec = decode_png_grayscale(data, max_dim=max_dim)
+    if png_dec is not None:
+        w, h, grid = png_dec
+        return w, h, grid, "png_pixels"
+    return None
+
+
 def analyze_image_quality(
     image_bytes: bytes | None,
     *,
@@ -208,10 +252,10 @@ def analyze_image_quality(
     if not image_bytes:
         return ImageQualityReport(status="ok", is_readable=True, metrics_source="no_bytes")
 
-    # Decode PNG pixels when real PNG is present
-    decoded = decode_png_grayscale(image_bytes)
+    # Decode pixels (PNG, JPEG, WebP via Pillow; or built-in pure-Python PNG fallback)
+    decoded = decode_image_grayscale(image_bytes)
     if decoded is not None:
-        w, h, grid = decoded
+        w, h, grid, metrics_source = decoded
         if w < 64 or h < 64:
             return ImageQualityReport(
                 status="blurry",
@@ -219,7 +263,7 @@ def analyze_image_quality(
                 width=w,
                 height=h,
                 issue_he="רזולוציית התמונה נמוכה מדי לניתוח ציור אמין. צלם שוב מקרוב יותר.",
-                metrics_source="png_pixels",
+                metrics_source=metrics_source,
             )
         aspect = max(w, h) / max(1, min(w, h))
         if aspect > 4.0:
@@ -229,7 +273,7 @@ def analyze_image_quality(
                 width=w,
                 height=h,
                 issue_he="יחס ממדי הצילום מעוות מאוד; צלם את הדף ישר מלמעלה.",
-                metrics_source="png_pixels",
+                metrics_source=metrics_source,
             )
 
         flat = [v for row in grid for v in row]
@@ -268,7 +312,7 @@ def analyze_image_quality(
                 edge_energy=round(edge_energy, 2),
                 center_dark_ratio=round(center_dark_ratio, 3),
                 issue_he="הצילום כהה מדי או בהיר/ריק מדי ולא ניתן להבחין בציור. שפר תאורה וצלם שוב.",
-                metrics_source="png_pixels",
+                metrics_source=metrics_source,
             )
         if center_dark_ratio > 0.65 and mean_lum > 70.0:
             return ImageQualityReport(
@@ -281,7 +325,7 @@ def analyze_image_quality(
                 edge_energy=round(edge_energy, 2),
                 center_dark_ratio=round(center_dark_ratio, 3),
                 issue_he="מרכז הדף מוסתר (למשל על ידי היד). פנה את שדה הראייה וצלם שוב.",
-                metrics_source="png_pixels",
+                metrics_source=metrics_source,
             )
         if std < 3.5 or edge_energy < 0.8:
             return ImageQualityReport(
@@ -294,7 +338,7 @@ def analyze_image_quality(
                 edge_energy=round(edge_energy, 2),
                 center_dark_ratio=round(center_dark_ratio, 3),
                 issue_he="הצילום מטושטש מדי או חסר קווים ברורים לניתוח אמין. צלם שוב בפוקוס חד.",
-                metrics_source="png_pixels",
+                metrics_source=metrics_source,
             )
         return ImageQualityReport(
             status="ok",
@@ -305,7 +349,7 @@ def analyze_image_quality(
             contrast_std=round(std, 2),
             edge_energy=round(edge_energy, 2),
             center_dark_ratio=round(center_dark_ratio, 3),
-            metrics_source="png_pixels",
+            metrics_source=metrics_source,
         )
 
     dims = parse_image_dimensions(image_bytes)
@@ -340,11 +384,11 @@ def compute_frame_change_score(prev_bytes: bytes | None, curr_bytes: bytes) -> f
     if prev_bytes == curr_bytes:
         return 0.0
 
-    dec_prev = decode_png_grayscale(prev_bytes, max_dim=48)
-    dec_curr = decode_png_grayscale(curr_bytes, max_dim=48)
+    dec_prev = decode_image_grayscale(prev_bytes, max_dim=48)
+    dec_curr = decode_image_grayscale(curr_bytes, max_dim=48)
     if dec_prev is not None and dec_curr is not None:
-        _, _, g1 = dec_prev
-        _, _, g2 = dec_curr
+        _, _, g1, _ = dec_prev
+        _, _, g2, _ = dec_curr
         rows = min(len(g1), len(g2))
         cols = min(len(g1[0]) if rows else 0, len(g2[0]) if rows else 0)
         if rows > 0 and cols > 0:

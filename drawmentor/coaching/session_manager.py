@@ -22,6 +22,7 @@ from drawmentor.repositories import DrawMentorRepository
 from drawmentor.schemas.assessment import AssessmentInput, ImageReference, StudentSnapshot
 from drawmentor.schemas.teaching import TeachingInput, TeachingPreferences
 from drawmentor.skill_graph import get_skill, normalize_skill_id
+from drawmentor.state_store import SessionFrameStore, get_frame_store
 from drawmentor.svg_demos import build_skill_demonstration
 
 logger = logging.getLogger(__name__)
@@ -31,10 +32,6 @@ LATENCY_TARGET_FRAME_MS = 3500.0
 LATENCY_TARGET_VOICE_QA_MS = 1500.0
 ESTIMATED_VISION_CALL_USD = 0.0025
 ESTIMATED_TEXT_CALL_USD = 0.0006
-
-# In-memory last frame bytes cache keyed by session_id (never persisted without consent)
-_SESSION_LAST_FRAME_BYTES: dict[str, bytes] = {}
-_SESSION_LAST_ANALYSIS_TS: dict[str, float] = {}
 
 
 def _build_default_steps(skill_id: str, exercise_id: str | None = None) -> list[dict[str, Any]]:
@@ -94,6 +91,7 @@ class CoachingSessionManager:
         teaching_agent: TeachingAgent,
         media_gate: MediaGate | None = None,
         controller: PedagogicalController | None = None,
+        frame_store: SessionFrameStore | None = None,
     ) -> None:
         self.db = db
         self.repo = DrawMentorRepository(db)
@@ -101,6 +99,7 @@ class CoachingSessionManager:
         self.teaching_agent = teaching_agent
         self.media_gate = media_gate or MediaGate()
         self.controller = controller or PedagogicalController()
+        self.frame_store = frame_store or get_frame_store()
 
     def _provider_meta(self) -> dict[str, Any]:
         provider = getattr(self.assessment_agent, "provider", None)
@@ -269,7 +268,7 @@ class CoachingSessionManager:
             if not media_consent_granted:
                 state["camera_active"] = False
                 state["mic_active"] = False
-                _SESSION_LAST_FRAME_BYTES.pop(session.id, None)
+                self.frame_store.clear(session.id)
         if interval_seconds is not None:
             session.interval_seconds = max(2, min(60, int(interval_seconds)))
         if feedback_frequency in ("low", "medium", "high"):
@@ -560,16 +559,16 @@ class CoachingSessionManager:
         meta = self._provider_meta()
         session.total_frames_received += 1
 
-        now_ts = time.monotonic()
-        last_ts = _SESSION_LAST_ANALYSIS_TS.get(session.id)
-        seconds_since = None if (bypass_cooldown or last_ts is None) else (now_ts - last_ts)
+        now_ts = time.time()
+        last_ts = self.frame_store.get_last_analysis_ts(session.id)
+        seconds_since = None if (bypass_cooldown or last_ts is None) else max(0.0, now_ts - last_ts)
 
         gate = self.media_gate.evaluate_frame(
             image_bytes=image_bytes,
             media_consent_granted=session.media_consent_granted,
             session_status=session.status,
             previous_fingerprint=state.get("last_fingerprint"),
-            previous_bytes=_SESSION_LAST_FRAME_BYTES.get(session.id),
+            previous_bytes=self.frame_store.get_last_frame(session.id),
             seconds_since_last_analysis=seconds_since,
             feedback_frequency=session.feedback_frequency,
             image_quality_hint=image_quality_hint,
@@ -683,9 +682,9 @@ class CoachingSessionManager:
             student_activity_state=student_activity_state,
         )
 
-        # Update session memory & telemetry
-        _SESSION_LAST_FRAME_BYTES[session.id] = image_bytes
-        _SESSION_LAST_ANALYSIS_TS[session.id] = now_ts
+        # Update session memory & telemetry (via shared multi-worker FrameStore)
+        self.frame_store.set_last_frame(session.id, image_bytes)
+        self.frame_store.set_last_analysis_ts(session.id, now_ts)
         state["last_fingerprint"] = gate.frame_fingerprint
         session.total_frames_analyzed += 1
         if not meta["is_mock"]:
