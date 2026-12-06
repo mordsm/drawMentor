@@ -61,6 +61,9 @@ try {
     }
 
     if (-not (Test-UrlOk -Url $HealthUrl)) {
+        Stop-ListenersOnPort -TargetPort $Port
+        Start-Sleep -Milliseconds 500
+
         $uvicorn = Join-Path $Root ".venv\Scripts\uvicorn.exe"
         if (-not (Test-Path $uvicorn)) {
             throw "Missing .venv. Run: uv --system-certs sync --extra test"
@@ -68,7 +71,7 @@ try {
 
         Start-Process `
             -FilePath $uvicorn `
-            -ArgumentList @("drawmentor.main:app", "--host", "127.0.0.1", "--port", "$Port") `
+            -ArgumentList @("drawmentor.main:app", "--host", "0.0.0.0", "--port", "$Port") `
             -WorkingDirectory $Root `
             -RedirectStandardOutput $OutLog `
             -RedirectStandardError $ErrLog `

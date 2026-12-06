@@ -20,10 +20,18 @@ class StudentRepository:
         learning_goals: list[str] | None = None,
         preferences: dict | None = None,
         privacy_consent: bool = True,
+        current_week: int | None = None,
+        current_lesson_id: str | None = None,
+        learning_mode: str | None = None,
     ) -> models.Student:
         student = self.db.get(models.Student, student_id)
         if student is None:
-            student = models.Student(id=student_id)
+            student = models.Student(
+                id=student_id,
+                current_week=current_week or 1,
+                current_lesson_id=current_lesson_id or "w1_d1",
+                learning_mode=learning_mode or "guided",
+            )
             self.db.add(student)
         student.display_name = display_name
         student.experience_level = experience_level
@@ -32,6 +40,18 @@ class StudentRepository:
         student.learning_goals = learning_goals or []
         student.preferences_json = preferences or {}
         student.privacy_consent = privacy_consent
+        if current_week is not None:
+            student.current_week = current_week
+        elif not student.current_week:
+            student.current_week = 1
+        if current_lesson_id is not None:
+            student.current_lesson_id = current_lesson_id
+        elif not student.current_lesson_id:
+            student.current_lesson_id = "w1_d1"
+        if learning_mode is not None:
+            student.learning_mode = learning_mode
+        elif not student.learning_mode:
+            student.learning_mode = "guided"
         self.db.commit()
         self.db.refresh(student)
         return student

@@ -30,6 +30,9 @@ class AssessmentInput(BaseModel):
         default_factory=lambda: ["proportion", "line_quality", "light_and_shadow"]
     )
     student: StudentSnapshot
+    image_quality_hint: str | None = None
+    lesson_id: str | None = None
+    attempt_number: int = 1
 
 
 class ImageRegion(BaseModel):
@@ -67,3 +70,5 @@ class AssessmentOutput(BaseModel):
     primary_improvement_id: str | None = None
     requires_clarification: bool = False
     clarification_question: str | None = None
+    image_quality_status: Literal["ok", "blurry", "poor_lighting", "distorted_angle", "partial"] = "ok"
+    image_quality_issue: str | None = None

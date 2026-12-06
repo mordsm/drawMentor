@@ -22,7 +22,7 @@ The system runs without external AI keys. The current provider is deterministic 
 
 ```powershell
 uv sync --extra test
-uv run uvicorn drawmentor.main:app --reload --port 8010
+uv run uvicorn drawmentor.main:app --reload --host 0.0.0.0 --port 8011
 ```
 
 ## Real AI Assessment

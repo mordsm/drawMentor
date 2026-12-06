@@ -50,8 +50,14 @@ class AssessmentAgent:
 def build_assessment_system_prompt() -> str:
     return (
         "You are an assessment agent for beginner drawing. Separate observation from "
-        "interpretation, include evidence and confidence, and do not teach. If an intended "
-        "light source is provided, use it as the source of truth and do not ask the student "
+        "interpretation, include evidence and confidence, and do not teach. "
+        "First check image quality (blurry, poor_lighting, distorted_angle, or partial drawing): "
+        "if the photo is too blurry, dark, or taken from a severely angled camera perspective "
+        "that distorts proportions, set requires_clarification=true, image_quality_status accordingly, "
+        "and ask for a clearer upright photo before grading. "
+        "Identify up to 3 specific improvement findings and choose 1 primary_improvement_id. "
+        "Provide normalized ImageRegion coordinates (x, y, width, height in 0..1) for visual overlay markers. "
+        "If an intended light source is provided, use it as the source of truth and do not ask the student "
         "to clarify the light source position. For light and shadow, treat the image as a "
         "rotated/upright preview prepared by the student; reason from the stated light "
         "source and the visible cube faces. Flag uncertainty if orientation is still unclear."
@@ -63,6 +69,8 @@ def build_assessment_user_prompt(payload: AssessmentInput) -> str:
         f"Task: {payload.task_description}\n"
         f"Intent: {payload.student_intent or 'unknown'}\n"
         f"Intended light source: {payload.light_source_position or 'unknown'}\n"
+        f"Lesson ID: {payload.lesson_id or 'general'}\n"
+        f"Attempt number: {payload.attempt_number}\n"
         f"Categories: {', '.join(payload.requested_categories)}"
     )
 
@@ -71,6 +79,27 @@ def build_mock_assessment(payload: AssessmentInput) -> AssessmentOutput:
     categories = [category for category in payload.requested_categories if category in SUPPORTED_CATEGORIES]
     if not categories:
         categories = ["line_quality"]
+
+    quality_hint = (payload.image_quality_hint or "").lower().strip()
+    combined_text = f"{payload.task_description} {payload.student_intent or ''} {quality_hint}".lower()
+    if quality_hint in {"blurry", "poor_lighting", "distorted_angle"} or any(
+        token in combined_text for token in ["מטושטש", "blurry", "זווית מצלמה מעוותת", "distorted camera angle", "חשוך מדי"]
+    ):
+        status_val = "distorted_angle" if ("זווית" in combined_text or "angle" in combined_text or quality_hint == "distorted_angle") else (
+            "poor_lighting" if ("חשוך" in combined_text or quality_hint == "poor_lighting") else "blurry"
+        )
+        return AssessmentOutput(
+            detected_subject="unreadable or distorted photo",
+            strengths=[],
+            improvement_findings=[],
+            uncertainties=["צילום הציור מטושטש או מצולם מזווית משופעת שמעוותת את הפרופורציות."],
+            skill_assessments=[],
+            requires_clarification=True,
+            clarification_question="הצילום מעט מטושטש או מצולם מזווית אלכסונית. אנא צלם שוב מלמעלה (במקביל לדף) ובתאורה טובה לפני מתן ציון.",
+            image_quality_status=status_val,
+            image_quality_issue="איכות הצילום או זווית המצלמה אינן מאפשרות הערכה מדויקת.",
+        )
+
     if not payload.student_intent and "perspective" in categories:
         return AssessmentOutput(
             detected_subject="basic shape",
@@ -82,53 +111,75 @@ def build_mock_assessment(payload: AssessmentInput) -> AssessmentOutput:
             clarification_question="Was the perspective distortion intentional?",
         )
 
+    is_partial = quality_hint == "partial" or any(token in combined_text for token in ["ציור חלקי", "partial drawing", "לא סיימתי", "רק התחלתי"])
     strength_category = "light_and_shadow" if "light_and_shadow" in categories else categories[0]
     improvement_category = "perspective" if "perspective" in categories else categories[-1]
+    secondary_category = "proportion" if "proportion" in categories else ("line_quality" if "line_quality" in categories else improvement_category)
+
     strengths = [
         VisualFinding(
             finding_id="finding-strength-1",
             category=strength_category,
-            observation="The drawing separates the main subject from the background with readable value changes.",
-            interpretation="The student is beginning to control visual hierarchy.",
+            observation="ציירת את צורת הבסיס וקווי ההתחלה באופן ברור וקריא על הדף.",
+            interpretation="ניכרת התחלה טובה של שליטה בלחץ העיפרון והפרדת הצורה מהרקע.",
             severity="info",
-            confidence=0.82,
-            evidence=["Visible contrast around the main form."],
+            confidence=0.84,
+            region=ImageRegion(x=0.18, y=0.15, width=0.64, height=0.28),
+            evidence=["Visible contrast around the main form.", "Clear initial construction strokes."],
         )
     ]
     improvements = [
         VisualFinding(
             finding_id="finding-improve-1",
             category=improvement_category,
-            observation="Some edges and construction lines do not converge consistently.",
-            interpretation="The basic structure would read more clearly with a steadier construction pass.",
+            observation="הפתח העליון והדפנות אינם שומרים על יחס וסימטריה אחידים סביב ציר האמצע.",
+            interpretation="יישור הקווים והרחבת האליפסה העליונה ישפרו מיד את תחושת התלת-ממד והדיוק.",
             severity="medium",
-            confidence=0.78,
-            region=ImageRegion(x=0.2, y=0.2, width=0.6, height=0.6),
+            confidence=0.80,
+            region=ImageRegion(x=0.22, y=0.20, width=0.56, height=0.52),
             evidence=["Opposing edges use slightly different angles.", "The far side appears wider than expected."],
-        )
+        ),
+        VisualFinding(
+            finding_id="finding-improve-2",
+            category=secondary_category,
+            observation="בסיס הצורה נראה מעט שטוח ביחס לפתח העליון.",
+            interpretation="הוספת קשת אליפטית עדינה בבסיס תעניק לחפץ יציבות על המשטח.",
+            severity="low",
+            confidence=0.75,
+            region=ImageRegion(x=0.26, y=0.68, width=0.48, height=0.18),
+            evidence=["Bottom contour is nearly horizontal compared to top ellipse."],
+        ),
     ]
+    uncertainties: list[str] = []
+    if is_partial:
+        uncertainties.append("הציור נמצא בשלב בנייה חלקי — ההערכה מתייחסת רק לקווי הבנייה שכבר שורטטו.")
+
+    base_improve_score = min(0.85, 0.43 + (0.14 * max(0, payload.attempt_number - 1)))
+    base_strength_score = min(0.92, 0.66 + (0.10 * max(0, payload.attempt_number - 1)))
+
     skills = [
         SkillAssessment(
             skill_id=f"{strength_category}.basic",
-            score=0.66,
-            confidence=0.8,
+            score=round(base_strength_score, 2),
+            confidence=0.82,
             evidence_finding_ids=["finding-strength-1"],
         ),
         SkillAssessment(
             skill_id=f"{improvement_category}.basic",
-            score=0.43,
-            confidence=0.76,
-            evidence_finding_ids=["finding-improve-1"],
+            score=round(base_improve_score, 2),
+            confidence=0.78,
+            evidence_finding_ids=["finding-improve-1", "finding-improve-2"],
         ),
     ]
     return AssessmentOutput(
         detected_subject="basic pencil drawing",
         strengths=strengths,
-        improvement_findings=improvements[:5],
-        uncertainties=[],
+        improvement_findings=improvements[:3],
+        uncertainties=uncertainties,
         skill_assessments=skills,
         primary_strength_id="finding-strength-1",
         primary_improvement_id="finding-improve-1",
+        image_quality_status="partial" if is_partial else "ok",
     )
 
 

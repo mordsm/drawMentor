@@ -37,8 +37,11 @@ class TeachingAgent:
 
 def build_teaching_system_prompt() -> str:
     return (
-        "You are a teaching agent. Use only supplied assessment finding IDs, "
-        "give short actionable feedback, create exactly one exercise, and write the "
+        "You are a personal drawing tutor (TeachingAgent). Use only supplied assessment finding IDs, "
+        "give clear, simple, non-overwhelming feedback focused on one primary improvement at a time, "
+        "explain WHY the correction matters (why_it_matters), ask the student one guided observation "
+        "question (observation_question, e.g., 'Is the width of the cup equal to its height?'), "
+        "summarize up to 3 improvement points, create one practical exercise, and write the "
         "student-facing feedback in the requested response language. For cube shading, "
         "follow physical light logic strictly: a face oriented toward the light is a light "
         "or mid-light plane, never the darkest form shadow. Cast shadows must travel away "
@@ -52,6 +55,9 @@ def build_teaching_user_prompt(payload: TeachingInput) -> str:
     language = "Hebrew" if payload.preferences.response_language == "hebrew" else "English"
     return (
         f"Response language: {language}\n"
+        f"Lesson ID: {payload.lesson_id or 'general'}\n"
+        f"Attempt number: {payload.attempt_number}\n"
+        f"Repeated difficulty skills: {payload.repeated_difficulty_skills}\n"
         f"Teaching preferences: {payload.preferences.model_dump_json()}\n"
         f"Assessment findings: {payload.assessment.model_dump_json()}"
     )
@@ -59,6 +65,7 @@ def build_teaching_user_prompt(payload: TeachingInput) -> str:
 
 def build_mock_teaching_output(payload: TeachingInput) -> TeachingOutput:
     assessment = payload.assessment
+    is_hebrew = payload.preferences.response_language != "english"
     strength_finding = _find_by_id(assessment, assessment.primary_strength_id) or (
         assessment.strengths[0] if assessment.strengths else None
     )
@@ -68,36 +75,120 @@ def build_mock_teaching_output(payload: TeachingInput) -> TeachingOutput:
     if strength_finding:
         strength = FeedbackPoint(
             finding_id=strength_finding.finding_id,
-            title="Readable value separation",
-            explanation="One part of the drawing already reads clearly.",
-            practical_action="Keep that separation while adjusting the construction lines.",
+            title="קווי פתיחה ומבנה ברורים" if is_hebrew else "Readable value separation",
+            explanation=(
+                "ציירת את הצורה המרכזית בקו ברור שמפריד אותה מהדף."
+                if is_hebrew
+                else "One part of the drawing already reads clearly."
+            ),
+            practical_action=(
+                "שמור על הלחץ העדין הזה גם בשלב קווי הבנייה הבא."
+                if is_hebrew
+                else "Keep that separation while adjusting the construction lines."
+            ),
         )
         used_ids.append(strength_finding.finding_id)
+
+    optional_point = None
+    if len(assessment.improvement_findings) > 1 and payload.preferences.max_feedback_points >= 3:
+        second = assessment.improvement_findings[1]
+        optional_point = FeedbackPoint(
+            finding_id=second.finding_id,
+            title="עיגוליות הבסיס" if is_hebrew else "Base curvature",
+            explanation=second.observation,
+            practical_action=(
+                "עגל בעדינות את קו הבסיס במקביל לאליפסה העליונה."
+                if is_hebrew
+                else "Curve the bottom edge parallel to the top ellipse."
+            ),
+        )
+        used_ids.append(second.finding_id)
+
     target_skill = assessment.skill_assessments[-1].skill_id if assessment.skill_assessments else "line_quality.basic"
+    avg_score = (
+        sum(s.score for s in assessment.skill_assessments) / len(assessment.skill_assessments)
+        if assessment.skill_assessments
+        else 0.5
+    )
+
+    has_repeated_difficulty = bool(payload.repeated_difficulty_skills) or (payload.attempt_number >= 2 and avg_score < 0.65)
+    if avg_score >= 0.65 and payload.attempt_number >= 2:
+        next_action = "advance"
+    elif has_repeated_difficulty:
+        next_action = "alternative_explanation"
+    else:
+        next_action = "practice_more"
+
+    alt_explanation = None
+    if has_repeated_difficulty:
+        alt_explanation = (
+            "גישה חלופית פשוטה יותר: במקום לצייר את כל החפץ בבת אחת, סמן קודם צלב (+) של ציר אמצע אנכי וקו רוחב אופקי, סמן רק 4 נקודות קצה, ובדוק שהמרחק משמאל ומימין לציר שווה לפני מתיחת הקשתות."
+            if is_hebrew
+            else "Simpler alternative approach: first draw a center cross (+) with four endpoint dots and verify equal left/right distances before connecting the curves."
+        )
+
+    improvement_summaries = [f.observation for f in assessment.improvement_findings[:3]]
+
     return TeachingOutput(
         strength=strength,
         primary_improvement=FeedbackPoint(
             finding_id=improvement_finding.finding_id,
-            title="Stabilize the construction",
-            explanation="The main improvement is to make the structure more consistent.",
-            practical_action="Lightly mark guide lines before darkening final edges.",
+            title="ייצוב הסימטריה וקווי הבנייה" if is_hebrew else "Stabilize the construction",
+            explanation=(
+                "הפתח העליון והדפנות מעט צרים או לא סימטריים ביחס לציר המרכזי של הצורה."
+                if is_hebrew
+                else "The main improvement is to make the structure more consistent."
+            ),
+            practical_action=(
+                "מתח קו אמצע אנכי בהיר מאוד, השווה את המרחק של שתי הדפנות מהציר, והרחב מעט את האליפסה העליונה תוך שמירה על קצוות עגולים."
+                if is_hebrew
+                else "Lightly mark guide lines before darkening final edges."
+            ),
         ),
-        optional_additional_point=None,
+        optional_additional_point=optional_point,
         exercise=Exercise(
-            title="Ten-minute construction pass",
+            title="תרגיל ממוקד: ציר אמצע ואליפסה מאוזנת" if is_hebrew else "Ten-minute construction pass",
             duration_minutes=min(payload.preferences.exercise_duration_minutes, 10),
             target_skill_ids=[target_skill],
-            steps=[
-                "Draw the same simple form three times with very light construction lines.",
-                "Check matching edges before adding darker final lines.",
-                "Circle the version with the clearest structure.",
-            ],
-            success_criteria=[
-                "Opposing edges use consistent angles.",
-                "The final dark lines follow the light construction.",
-            ],
+            steps=(
+                [
+                    "מתח ציר אנכי בהיר במרכז הדף וסמן עליו את גובה הצורה.",
+                    "צייר את האליפסה העליונה ב-2 הקפות קלות מהכתף כך שהחצי העליון והתחתון שווים.",
+                    "חבר את הדפנות אל בסיס מעוגל והשווה לניסיון הקודם.",
+                ]
+                if is_hebrew
+                else [
+                    "Draw the same simple form three times with very light construction lines.",
+                    "Check matching edges before adding darker final lines.",
+                    "Circle the version with the clearest structure.",
+                ]
+            ),
+            success_criteria=(
+                [
+                    "שני צידי הצורה שווים במרחקם מציר האמצע.",
+                    "קצוות האליפסה מעוגלים וללא פינות חדות.",
+                ]
+                if is_hebrew
+                else [
+                    "Opposing edges use consistent angles.",
+                    "The final dark lines follow the light construction.",
+                ]
+            ),
         ),
         assessment_finding_ids_used=used_ids,
+        why_it_matters=(
+            "סימטריה סביב ציר מרכזי ואליפסה מאוזנת הם הבסיס שגורם לעין להאמין שהחפץ עומד יציב ובעל נפח תלת-ממדי אמיתי."
+            if is_hebrew
+            else "Consistent construction around a central axis makes the form read as stable and three-dimensional."
+        ),
+        observation_question=(
+            "התבונן בציור שלך: האם המרחק מהציר המרכזי לדופן השמאלית שווה למרחק לדופן הימנית, והאם רוחב הפתח מתאים לגובה הכללי?"
+            if is_hebrew
+            else "Look closely at your drawing: is the left side the same distance from the center axis as the right side?"
+        ),
+        improvement_points_summary=improvement_summaries,
+        recommended_next_action=next_action,
+        alternative_explanation=alt_explanation,
     )
 
 

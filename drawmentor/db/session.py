@@ -29,8 +29,17 @@ def _ensure_sqlite_compat_columns() -> None:
         return
     with engine.begin() as connection:
         drawing_columns = {column["name"] for column in inspector.get_columns("drawings")}
-        if "metadata_json" not in drawing_columns:
-            connection.execute(text("ALTER TABLE drawings ADD COLUMN metadata_json JSON"))
+        drawing_additions = {
+            "metadata_json": "ALTER TABLE drawings ADD COLUMN metadata_json JSON",
+            "lesson_id": "ALTER TABLE drawings ADD COLUMN lesson_id VARCHAR(64)",
+            "lesson_stage": "ALTER TABLE drawings ADD COLUMN lesson_stage VARCHAR(32)",
+            "parent_drawing_id": "ALTER TABLE drawings ADD COLUMN parent_drawing_id VARCHAR(64)",
+            "attempt_number": "ALTER TABLE drawings ADD COLUMN attempt_number INTEGER DEFAULT 1",
+            "is_baseline": "ALTER TABLE drawings ADD COLUMN is_baseline BOOLEAN DEFAULT 0",
+        }
+        for column, statement in drawing_additions.items():
+            if column not in drawing_columns:
+                connection.execute(text(statement))
         if "students" not in tables:
             return
         student_columns = {column["name"] for column in inspector.get_columns("students")}
@@ -39,6 +48,9 @@ def _ensure_sqlite_compat_columns() -> None:
             "learning_goals": "ALTER TABLE students ADD COLUMN learning_goals JSON",
             "preferences_json": "ALTER TABLE students ADD COLUMN preferences_json JSON",
             "privacy_consent": "ALTER TABLE students ADD COLUMN privacy_consent BOOLEAN DEFAULT 1",
+            "current_week": "ALTER TABLE students ADD COLUMN current_week INTEGER DEFAULT 1",
+            "current_lesson_id": "ALTER TABLE students ADD COLUMN current_lesson_id VARCHAR(64) DEFAULT 'w1_d1'",
+            "learning_mode": "ALTER TABLE students ADD COLUMN learning_mode VARCHAR(32) DEFAULT 'guided'",
             "updated_at": "ALTER TABLE students ADD COLUMN updated_at DATETIME",
         }
         for column, statement in additions.items():

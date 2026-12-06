@@ -15,6 +15,9 @@ class CreateStudentRequest(BaseModel):
     learning_goals: list[str] = Field(default_factory=list)
     preferences: dict = Field(default_factory=dict)
     privacy_consent: bool = True
+    current_week: int = 1
+    current_lesson_id: str = "w1_d1"
+    learning_mode: str = "guided"
 
 
 class UpdateStudentRequest(BaseModel):
@@ -25,6 +28,9 @@ class UpdateStudentRequest(BaseModel):
     learning_goals: list[str] | None = None
     preferences: dict | None = None
     privacy_consent: bool | None = None
+    current_week: int | None = None
+    current_lesson_id: str | None = None
+    learning_mode: str | None = None
 
 
 class StudentResponse(BaseModel):
@@ -36,6 +42,9 @@ class StudentResponse(BaseModel):
     learning_goals: list[str] = Field(default_factory=list)
     preferences: dict = Field(default_factory=dict)
     privacy_consent: bool = True
+    current_week: int = 1
+    current_lesson_id: str = "w1_d1"
+    learning_mode: str = "guided"
 
 
 class DrawingResponse(BaseModel):
@@ -47,6 +56,12 @@ class DrawingResponse(BaseModel):
     student_intent: str | None = None
     medium: str | None = None
     preprocessing_metadata: dict | None = None
+    lesson_id: str | None = None
+    lesson_stage: str | None = None
+    parent_drawing_id: str | None = None
+    attempt_number: int = 1
+    is_baseline: bool = False
+    created_at: str | None = None
 
 
 class FeedbackRequest(BaseModel):
@@ -60,6 +75,8 @@ class FeedbackRequest(BaseModel):
     requested_categories: list[str] = Field(
         default_factory=lambda: ["proportion", "line_quality", "light_and_shadow"]
     )
+    lesson_id: str | None = None
+    image_quality_hint: str | None = None
 
 
 class FeedbackResponse(BaseModel):
@@ -86,3 +103,17 @@ class SkillProgressItem(BaseModel):
     latest_score: float
     latest_confidence: float
     average_score: float
+    rubric_level: int = 0
+    rubric_label_he: str = "טרם נרכשה"
+
+
+class LessonDecisionRequest(BaseModel):
+    lesson_id: str
+    action: str  # "advance", "practice_more", "alternative_explanation", "manual_override"
+    target_lesson_id: str | None = None
+
+
+class LearningModeRequest(BaseModel):
+    learning_mode: str  # "guided", "free_practice", "personal_challenge"
+    selected_skill_id: str | None = None
+    selected_lesson_id: str | None = None

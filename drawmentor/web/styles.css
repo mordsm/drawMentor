@@ -646,3 +646,235 @@ button:hover {
     max-width: 120px;
   }
 }
+
+/* Lesson structure, Demo Viewer, Modes, Comparison & Zoom Modal */
+.badge {
+  background: #eef5f3;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent-strong);
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+}
+
+.mode-selector-block,
+.lesson-zone {
+  background: #fbfbf8;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.zone-header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.mode-buttons,
+.stage-stepper,
+.demo-tabs,
+.decision-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mode-btn,
+.stage-tab,
+.demo-tab {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink);
+  cursor: pointer;
+  flex: 1 1 auto;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 7px 9px;
+  width: auto;
+}
+
+.mode-btn.active,
+.stage-tab.active,
+.demo-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.instruction-card {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 11px;
+}
+
+.stage-extra {
+  font-size: 13.5px;
+  margin-top: 8px;
+}
+
+.stage-checklist {
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+}
+
+.principle-highlight,
+.desired-outcome-box {
+  background: #eef5f3;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 4px;
+  font-size: 13px;
+  padding: 8px 10px;
+}
+
+.practice-breakdown {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.demo-viewer {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.demo-svg-box {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+  min-height: 150px;
+}
+
+.demo-svg-box svg {
+  height: auto;
+  max-height: 190px;
+  max-width: 100%;
+  width: 100%;
+}
+
+.demo-caption-box {
+  margin-top: 8px;
+}
+
+.demo-step-controls {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.revision-banner {
+  align-items: center;
+  background: #fff6e8;
+  border: 1px solid #e0b472;
+  border-radius: 6px;
+  color: var(--warn);
+  display: flex;
+  font-weight: 700;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.decision-controls {
+  background: #f6f7f4;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-top: 12px;
+  padding: 12px;
+}
+
+.decision-controls h3 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.primary-decision-btn {
+  width: auto;
+}
+
+.highlight-question {
+  background: #eef5f3;
+  border-color: var(--accent);
+}
+
+.uncertainty-box,
+.warning-card {
+  background: #fff9f2;
+  border-color: #e0b472;
+}
+
+.comparison-gallery {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.comparison-card {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.comparison-pair-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 8px;
+}
+
+.comparison-pair-grid figure {
+  background: #f6f7f4;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin: 0;
+  padding: 8px;
+  text-align: center;
+}
+
+.comparison-pair-grid img {
+  max-height: 130px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.comparison-pair-grid figcaption {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.zoom-modal {
+  align-items: center;
+  background: rgba(32, 33, 36, 0.65);
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  padding: 20px;
+  position: fixed;
+  z-index: 1000;
+}
+
+.zoom-modal-content {
+  background: #ffffff;
+  border-radius: 10px;
+  max-width: 680px;
+  padding: 18px;
+  width: 100%;
+}
+
+.zoom-modal-body svg {
+  height: auto;
+  max-height: 380px;
+  width: 100%;
+}

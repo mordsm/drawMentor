@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>drawMentor</title>
+    <title>drawMentor — מורה אישי אינטראקטיבי לציור</title>
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
@@ -17,15 +17,88 @@
               <button id="language-toggle" class="secondary-button" type="button">English</button>
             </div>
           </div>
-          <p data-i18n="subtitle">העלו ציור בעיפרון, תארו את התרגיל, וקבלו צעד אימון ממוקד.</p>
+          <p data-i18n="subtitle">מורה אישי אינטראקטיבי לציור: תוכנית 12 שבועות מרמת אפס ועד ציור עצמאי.</p>
         </header>
 
         <section class="student-summary">
           <div>
             <span data-i18n="activeStudent">תלמיד פעיל</span>
             <strong id="active-student-label">student-1</strong>
+            <small id="active-lesson-badge" class="badge">שבוע 1 · שיעור 1</small>
           </div>
           <a class="secondary-link" href="/students.html" data-i18n="changeStudent">החלפת תלמיד</a>
+        </section>
+
+        <!-- בחירת מצב למידה (לימוד מודרך / תרגול חופשי / אתגר אישי) -->
+        <section class="mode-selector-block" aria-label="מצב למידה">
+          <div class="section-header-inline">
+            <strong data-i18n="learningModeTitle">מצב עבודה:</strong>
+          </div>
+          <div class="mode-buttons">
+            <button type="button" class="mode-btn active" data-mode="guided" id="mode-guided">לימוד מודרך (מומלץ)</button>
+            <button type="button" class="mode-btn" data-mode="free_practice" id="mode-free">תרגול חופשי</button>
+            <button type="button" class="mode-btn" data-mode="personal_challenge" id="mode-challenge">אתגר אישי</button>
+          </div>
+          <div class="row curriculum-pickers">
+            <label>
+              <span>שבוע בתוכנית (1–12)</span>
+              <select id="week-selector"></select>
+            </label>
+            <label>
+              <span>שיעור פעיל (5 ימים בשבוע)</span>
+              <select id="lesson-selector"></select>
+            </label>
+          </div>
+        </section>
+
+        <!-- אזור הוראות (חמשת שלבי השיעור) -->
+        <section id="instructions-zone" class="lesson-zone">
+          <div class="zone-header">
+            <h2 id="current-lesson-title">שיעור 1: אחיזת עיפרון, לחץ קו וחיבור בין שתי נקודות</h2>
+            <span id="current-skill-badge" class="badge">מיומנות: שליטה בקו</span>
+          </div>
+          <div class="stage-stepper" role="tablist" aria-label="שלבי השיעור">
+            <button type="button" class="stage-tab active" data-stage="warmup">א. חימום (5 דק')</button>
+            <button type="button" class="stage-tab" data-stage="demo">ב. הסבר והדגמה (5 דק')</button>
+            <button type="button" class="stage-tab" data-stage="practice">ג. תרגול מעשי (15 דק')</button>
+            <button type="button" class="stage-tab" data-stage="feedback">ד. בדיקה ומשוב (5 דק')</button>
+            <button type="button" class="stage-tab" data-stage="decision">ה. החלטה על המשך</button>
+          </div>
+          <div id="stage-instructions-card" class="instruction-card">
+            <strong id="stage-heading">א. חימום — 5 דקות</strong>
+            <p id="stage-body">החזק את העיפרון ברפיון ומתח 5 קווים בהירים מאוד ו-5 קווים כהים.</p>
+            <div id="stage-extra-details" class="stage-extra"></div>
+          </div>
+          <div class="desired-outcome-box">
+            <strong>תוצאה רצויה בשיעור:</strong>
+            <span id="desired-outcome-text">דף תרגול עם 8 קווים רציפים בין נקודות וציור התבוננות חופשי ראשון.</span>
+          </div>
+        </section>
+
+        <!-- אזור הדגמה חזותית מדורגת -->
+        <section id="demo-zone" class="lesson-zone">
+          <div class="zone-header">
+            <h2>אזור הדגמה חזותית</h2>
+            <button id="zoom-demo-btn" class="secondary-button" type="button">הגדל הדגמה (Zoom)</button>
+          </div>
+          <div class="demo-tabs">
+            <button type="button" class="demo-tab active" data-demo-view="steps">שלבי ביצוע מדורגים</button>
+            <button type="button" class="demo-tab" data-demo-view="final">תוצר סופי</button>
+            <button type="button" class="demo-tab" data-demo-view="mistake">שגיאה נפוצה</button>
+            <button type="button" class="demo-tab" data-demo-view="correction">הדגמת התיקון</button>
+          </div>
+          <div id="demo-viewer" class="demo-viewer">
+            <div id="demo-svg-container" class="demo-svg-box"></div>
+            <div class="demo-caption-box">
+              <strong id="demo-step-title">שלב 1</strong>
+              <p id="demo-step-caption"></p>
+            </div>
+            <div id="demo-step-controls" class="demo-step-controls">
+              <button type="button" id="prev-demo-step" class="secondary-button">שלב קודם</button>
+              <span id="demo-step-indicator">שלב 1 מתוך 3</span>
+              <button type="button" id="next-demo-step" class="secondary-button">שלב הבא</button>
+            </div>
+          </div>
         </section>
 
         <form id="student-form" class="stack hidden" aria-hidden="true">
@@ -55,7 +128,12 @@
           <button type="submit" data-i18n="saveStudent">שמירת תלמיד</button>
         </form>
 
+        <!-- טופס העלאת הציור -->
         <form id="drawing-form" class="stack">
+          <div id="revision-banner" class="revision-banner hidden">
+            <span>מעלה גרסה משופרת לציור הקודם (ניסיון מתוקן)</span>
+            <button type="button" id="cancel-revision-btn" class="secondary-button">ביטול</button>
+          </div>
           <label>
             <span data-i18n="drawingImage">תמונת הציור</span>
             <input id="drawing-file" type="file" accept="image/jpeg,image/png,image/webp" required />
@@ -63,7 +141,7 @@
           <div class="image-tools" aria-label="image preprocessing controls">
             <button id="rotate-left" class="secondary-button" type="button" data-i18n="rotateLeft">סיבוב שמאלה</button>
             <button id="rotate-right" class="secondary-button" type="button" data-i18n="rotateRight">סיבוב ימינה</button>
-            <button id="toggle-overlay" class="secondary-button" type="button" data-i18n="showOverlay">הצג חצי אור</button>
+            <button id="toggle-overlay" class="secondary-button" type="button" data-i18n="showOverlay">הצג סימוני תיקון וחצי אור</button>
             <label class="contrast-control">
               <span data-i18n="contrast">ניגודיות</span>
               <input id="contrast" type="range" min="80" max="140" step="5" value="105" />
@@ -85,16 +163,18 @@
             <legend data-i18n="categories">קטגוריות</legend>
             <label><input type="checkbox" name="category" value="perspective" checked /> <span data-i18n="categoryPerspective">פרספקטיבה</span></label>
             <label><input type="checkbox" name="category" value="light_and_shadow" checked /> <span data-i18n="categoryLight">אור וצל</span></label>
-            <label><input type="checkbox" name="category" value="line_quality" /> <span data-i18n="categoryLine">איכות קו</span></label>
-            <label><input type="checkbox" name="category" value="proportion" /> <span data-i18n="categoryProportion">פרופורציה</span></label>
+            <label><input type="checkbox" name="category" value="line_quality" checked /> <span data-i18n="categoryLine">איכות קו</span></label>
+            <label><input type="checkbox" name="category" value="proportion" checked /> <span data-i18n="categoryProportion">פרופורציה</span></label>
             <label><input type="checkbox" name="category" value="form" checked /> <span data-i18n="categoryForm">צורה</span></label>
           </fieldset>
-          <button type="submit" data-i18n="uploadFeedback">העלאה וקבלת משוב</button>
+          <button type="submit" id="submit-drawing-btn" data-i18n="uploadFeedback">העלאה וקבלת משוב</button>
         </form>
       </section>
 
-      <section class="panel result-panel">
-        <div id="status" class="status" data-i18n="ready">מוכן</div>
+      <section class="panel result-panel" id="workspace-feedback-zone">
+        <div id="status" class="status" data-i18n="ready">מוכן — בחר שלב בשיעור או העלה צילום של הציור שלך.</div>
+
+        <!-- תצוגת הציור עם שכבת סימוני תיקון (ללא שינוי תמונת המקור) -->
         <div class="preview-frame">
           <img id="preview" alt="" />
           <canvas id="preview-canvas"></canvas>
@@ -106,8 +186,11 @@
             </defs>
             <line id="light-vector" x1="8" y1="12" x2="24" y2="28"></line>
             <line id="shadow-vector" x1="26" y1="32" x2="42" y2="48"></line>
+            <line id="symmetry-axis-guide" x1="50" y1="8" x2="50" y2="92" stroke="#256f68" stroke-dasharray="2 2" stroke-width="0.7"></line>
+            <g id="finding-regions-layer"></g>
           </svg>
         </div>
+
         <section class="visual-guide" aria-live="polite">
           <div class="guide-diagram" aria-hidden="true">
             <div class="guide-cube">
@@ -119,27 +202,60 @@
             <span class="guide-shadow-ray"></span>
           </div>
           <div>
-            <h2 data-i18n="visualGuide">הסבר חזותי</h2>
-            <p data-i18n="visualGuideText">החץ הבהיר מציין את כיוון האור, והקו המקווקו מציין את כיוון הצל הצפוי. זהו מדריך נפרד ואינו מצויר על גבי העבודה שלך.</p>
+            <h2 data-i18n="visualGuide">הסבר חזותי וסימוני עזר</h2>
+            <p data-i18n="visualGuideText">הסימונים מוצגים על גבי שכבת-על שקופה להמחשת ציר הסימטריה, כיוון האור והאזור הדורש שיפור — ציור המקור שלך נשמר שלם ללא כל שינוי.</p>
           </div>
         </section>
 
+        <!-- אזור משוב מפורט + העלאת גרסה משופרת + החלטה על המשך -->
         <section class="result-block">
-          <h2 data-i18n="feedback">משוב</h2>
-          <div id="feedback" class="empty" data-i18n="noFeedback">אין משוב עדיין.</div>
+          <div class="zone-header">
+            <h2 data-i18n="feedback">משוב המורה האישי</h2>
+            <button type="button" id="upload-revision-btn" class="secondary-button hidden">העלה גרסה מתוקנת לציור זה</button>
+          </div>
+          <div id="feedback" class="empty" data-i18n="noFeedback">אין משוב עדיין. העלה צילום של הציור כדי לקבל אבחון ממוקד.</div>
+
+          <div id="decision-controls" class="decision-controls hidden">
+            <h3>החלטה על המשך השיעור</h3>
+            <p id="teacher-recommendation-banner"></p>
+            <div class="decision-buttons">
+              <button type="button" id="btn-decision-advance" class="primary-decision-btn">המשך לשיעור הבא</button>
+              <button type="button" id="btn-decision-practice" class="secondary-button">תרגול נוסף של מיומנות זו</button>
+              <button type="button" id="btn-decision-alt" class="secondary-button">הסבר חלופי ותרגיל פשוט יותר</button>
+              <button type="button" id="btn-decision-override" class="secondary-button">מעבר ידני לשיעור הבא</button>
+            </div>
+          </div>
         </section>
 
-        <section class="result-block">
-          <h2 data-i18n="skillProgress">התקדמות מיומנויות</h2>
+        <!-- אזור התקדמות, Rubrics והשוואת ציורים -->
+        <section id="progress-zone" class="result-block">
+          <h2 data-i18n="skillProgress">אזור התקדמות והערכת מיומנויות (Rubric 0–3)</h2>
+          <div id="progress-overview-card" class="feedback-card">
+            <div id="progress-summary-line">שבוע 1 · שיעור 1</div>
+            <p id="system-recommendation-text">התחל בשלב החימום וההדגמה של השיעור הראשון.</p>
+          </div>
           <div id="skills" class="empty" data-i18n="noSkills">אין תצפיות מיומנות עדיין.</div>
         </section>
 
         <section class="result-block">
-          <h2 data-i18n="recentDrawings">ציורים אחרונים</h2>
+          <h2 data-i18n="recentDrawings">ציורים קודמים והשוואת התקדמות (לפני / אחרי)</h2>
+          <div id="comparison-gallery" class="comparison-gallery"></div>
           <div id="history" class="empty" data-i18n="noDrawings">לא נטענו ציורים.</div>
         </section>
       </section>
     </main>
+
+    <!-- מודאל הגדלת תמונות הדגמה (Zoom) -->
+    <div id="zoom-modal" class="zoom-modal hidden" role="dialog" aria-modal="true" aria-label="הגדלת הדגמה">
+      <div class="zoom-modal-content">
+        <div class="topbar">
+          <strong id="zoom-modal-title">הדגמה מוגדלת</strong>
+          <button type="button" id="close-zoom-modal" class="secondary-button">סגור ✕</button>
+        </div>
+        <div id="zoom-modal-body" class="zoom-modal-body"></div>
+      </div>
+    </div>
+
     <script src="/static/app.js"></script>
   </body>
 </html>

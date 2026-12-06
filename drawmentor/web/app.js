@@ -5,6 +5,7 @@ const preview = document.querySelector("#preview");
 const feedbackEl = document.querySelector("#feedback");
 const skillsEl = document.querySelector("#skills");
 const historyEl = document.querySelector("#history");
+const comparisonGalleryEl = document.querySelector("#comparison-gallery");
 const languageToggle = document.querySelector("#language-toggle");
 const fileInput = document.querySelector("#drawing-file");
 const rotateLeftButton = document.querySelector("#rotate-left");
@@ -14,16 +15,61 @@ const contrastInput = document.querySelector("#contrast");
 const previewCanvas = document.querySelector("#preview-canvas");
 const previewContext = previewCanvas.getContext("2d");
 const annotationOverlay = document.querySelector("#annotation-overlay");
+const findingRegionsLayer = document.querySelector("#finding-regions-layer");
 const activeStudentLabel = document.querySelector("#active-student-label");
+const activeLessonBadge = document.querySelector("#active-lesson-badge");
+
+const weekSelector = document.querySelector("#week-selector");
+const lessonSelector = document.querySelector("#lesson-selector");
+const currentLessonTitle = document.querySelector("#current-lesson-title");
+const currentSkillBadge = document.querySelector("#current-skill-badge");
+const stageHeading = document.querySelector("#stage-heading");
+const stageBody = document.querySelector("#stage-body");
+const stageExtraDetails = document.querySelector("#stage-extra-details");
+const desiredOutcomeText = document.querySelector("#desired-outcome-text");
+
+const demoSvgContainer = document.querySelector("#demo-svg-container");
+const demoStepTitle = document.querySelector("#demo-step-title");
+const demoStepCaption = document.querySelector("#demo-step-caption");
+const demoStepControls = document.querySelector("#demo-step-controls");
+const demoStepIndicator = document.querySelector("#demo-step-indicator");
+const prevDemoStepBtn = document.querySelector("#prev-demo-step");
+const nextDemoStepBtn = document.querySelector("#next-demo-step");
+const zoomDemoBtn = document.querySelector("#zoom-demo-btn");
+const zoomModal = document.querySelector("#zoom-modal");
+const zoomModalTitle = document.querySelector("#zoom-modal-title");
+const zoomModalBody = document.querySelector("#zoom-modal-body");
+const closeZoomModalBtn = document.querySelector("#close-zoom-modal");
+
+const revisionBanner = document.querySelector("#revision-banner");
+const cancelRevisionBtn = document.querySelector("#cancel-revision-btn");
+const uploadRevisionBtn = document.querySelector("#upload-revision-btn");
+const decisionControls = document.querySelector("#decision-controls");
+const teacherRecommendationBanner = document.querySelector("#teacher-recommendation-banner");
+const btnDecisionAdvance = document.querySelector("#btn-decision-advance");
+const btnDecisionPractice = document.querySelector("#btn-decision-practice");
+const btnDecisionAlt = document.querySelector("#btn-decision-alt");
+const btnDecisionOverride = document.querySelector("#btn-decision-override");
+const progressSummaryLine = document.querySelector("#progress-summary-line");
+const systemRecommendationText = document.querySelector("#system-recommendation-text");
 
 let selectedImage = null;
 let selectedFile = null;
 let rotationDegrees = 0;
 let overlayVisible = false;
 
+let curriculumData = null;
+let activeLesson = null;
+let activeStage = "warmup";
+let activeDemoView = "steps";
+let activeDemoStepIndex = 0;
+let activeLearningMode = "guided";
+let lastUploadedDrawingId = null;
+let pendingParentDrawingId = null;
+
 const translations = {
   he: {
-    subtitle: "העלו ציור בעיפרון, תארו את התרגיל, וקבלו צעד אימון ממוקד.",
+    subtitle: "מורה אישי אינטראקטיבי לציור: תוכנית 12 שבועות מרמת אפס ועד ציור עצמאי.",
     studentId: "מזהה תלמיד",
     level: "רמה",
     levelBeginner: "מתחיל",
@@ -38,6 +84,7 @@ const translations = {
     studentScreen: "מסך תלמיד",
     activeStudent: "תלמיד פעיל",
     changeStudent: "החלפת תלמיד",
+    learningModeTitle: "מצב עבודה:",
     drawingImage: "תמונת הציור",
     exercise: "תרגיל",
     intent: "כוונה",
@@ -50,38 +97,41 @@ const translations = {
     categoryForm: "צורה",
     uploadFeedback: "העלאה וקבלת משוב",
     ready: "מוכן",
-    feedback: "משוב",
+    feedback: "משוב המורה האישי",
     noFeedback: "אין משוב עדיין.",
-    skillProgress: "התקדמות מיומנויות",
+    skillProgress: "התקדמות מיומנויות (Rubric 0–3)",
     noSkills: "אין תצפיות מיומנות עדיין.",
-    recentDrawings: "ציורים אחרונים",
+    recentDrawings: "ציורים קודמים והשוואת התקדמות",
     noDrawings: "לא נטענו ציורים.",
     toggle: "English",
     savingStudent: "שומר תלמיד...",
     studentSaved: "התלמיד נשמר.",
     chooseImage: "בחרו תמונה קודם.",
     uploadingDrawing: "מעלה ציור...",
-    requestingFeedback: "מבקש משוב...",
+    requestingFeedback: "מבקש משוב מהמורה האישי...",
     feedbackReady: "המשוב מוכן.",
     latest: "אחרון",
     average: "ממוצע",
     observations: "תצפיות",
     drawing: "ציור",
     pencil: "עיפרון",
-    clarificationNeeded: "נדרשת הבהרה",
+    clarificationNeeded: "נדרש צילום ברור יותר או הבהרה",
     noTeaching: "לא חזר משוב הוראה.",
     feedbackBlocked: "המשוב נחסם לבדיקה",
     warnings: "אזהרות",
-    strength: "חוזקה",
-    mainImprovement: "שיפור מרכזי",
+    strength: "חוזקה שזוהתה בציור",
+    mainImprovement: "תיקון מרכזי אחד לביצוע כעת",
+    whyItMatters: "מדוע התיקון חשוב",
+    observationQuestion: "שאלת התבוננות עבורך",
+    upToThreePoints: "נקודות לשיפור שזוהו בבדיקה",
     minutes: "דקות",
     rotateLeft: "סיבוב שמאלה",
     rotateRight: "סיבוב ימינה",
-    showOverlay: "הצג חצי אור",
-    hideOverlay: "הסתר חצי אור",
+    showOverlay: "הצג סימוני תיקון וחצי אור",
+    hideOverlay: "הסתר סימוני תיקון וחצי אור",
     contrast: "ניגודיות",
-    visualGuide: "הסבר חזותי",
-    visualGuideText: "החץ הבהיר מציין את כיוון האור, והקו המקווקו מציין את כיוון הצל הצפוי. זהו מדריך נפרד ואינו מצויר על גבי העבודה שלך.",
+    visualGuide: "הסבר חזותי וסימוני עזר",
+    visualGuideText: "הסימונים מוצגים על גבי שכבת-על שקופה להמחשת ציר הסימטריה, כיוון האור והאזור הדורש שיפור — ציור המקור שלך נשמר שלם ללא כל שינוי.",
   },
   en: {
     subtitle: "Upload a pencil drawing, describe the exercise, and get one focused next step.",
@@ -99,6 +149,7 @@ const translations = {
     studentScreen: "Student screen",
     activeStudent: "Active student",
     changeStudent: "Change student",
+    learningModeTitle: "Learning mode:",
     drawingImage: "Drawing image",
     exercise: "Exercise",
     intent: "Intent",
@@ -135,6 +186,9 @@ const translations = {
     warnings: "Warnings",
     strength: "Strength",
     mainImprovement: "Main improvement",
+    whyItMatters: "Why this correction matters",
+    observationQuestion: "Observation question",
+    upToThreePoints: "Identified improvement points",
     minutes: "minutes",
     rotateLeft: "Rotate left",
     rotateRight: "Rotate right",
@@ -165,7 +219,7 @@ function applyLanguage(language) {
 }
 
 function studentId() {
-  return document.querySelector("#student-id").value.trim();
+  return document.querySelector("#student-id").value.trim() || "student-1";
 }
 
 function syncActiveStudent() {
@@ -186,6 +240,163 @@ function buildStudentIntent() {
 
 function lightSourcePosition() {
   return document.querySelector("#light-source").value.trim();
+}
+
+async function ensureStudentExists(id) {
+  const check = await fetch(`/students/${encodeURIComponent(id)}`);
+  if (check.ok) {
+    return check.json();
+  }
+  return postJson("/students", {
+    student_id: id,
+    display_name: localStorage.getItem("drawmentor-student-label") || id,
+    experience_level: "beginner",
+    preferred_feedback_length: "brief",
+    preferred_tone: "encouraging",
+    current_week: 1,
+    current_lesson_id: "w1_d1",
+    learning_mode: "guided",
+  });
+}
+
+async function loadCurriculumAndInit() {
+  try {
+    await ensureStudentExists(studentId());
+    const res = await fetch("/curriculum");
+    if (res.ok) {
+      curriculumData = await res.json();
+      populateWeekSelector();
+    }
+    await refreshStudentData();
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
+function populateWeekSelector() {
+  if (!curriculumData || !weekSelector) return;
+  weekSelector.innerHTML = curriculumData.weeks
+    .map(
+      (w) =>
+        `<option value="${w.week_number}">שבוע ${w.week_number}: ${escapeHtml(w.topic)} (${escapeHtml(w.core_skill)})</option>`,
+    )
+    .join("");
+}
+
+function populateLessonSelector(weekNum, selectedLessonId) {
+  if (!curriculumData || !lessonSelector) return;
+  const lessons = curriculumData.lessons.filter((l) => l.week_number === Number(weekNum));
+  lessonSelector.innerHTML = lessons
+    .map((l) => `<option value="${l.lesson_id}">יום ${l.day_number}: ${escapeHtml(l.title)}</option>`)
+    .join("");
+  if (selectedLessonId && lessons.some((l) => l.lesson_id === selectedLessonId)) {
+    lessonSelector.value = selectedLessonId;
+  }
+}
+
+function selectLesson(lessonId) {
+  if (!curriculumData) return;
+  const found = curriculumData.lessons.find((l) => l.lesson_id === lessonId) || curriculumData.lessons[0];
+  if (!found) return;
+  activeLesson = found;
+  if (weekSelector) weekSelector.value = String(found.week_number);
+  populateLessonSelector(found.week_number, found.lesson_id);
+
+  if (currentLessonTitle) currentLessonTitle.textContent = found.title;
+  if (currentSkillBadge) currentSkillBadge.textContent = `מיומנות: ${found.skill_id}`;
+  if (activeLessonBadge) activeLessonBadge.textContent = `שבוע ${found.week_number} · יום ${found.day_number}`;
+  if (desiredOutcomeText) desiredOutcomeText.textContent = found.desired_outcome || "";
+
+  if (found.stages && found.stages.practice) {
+    document.querySelector("#task-description").value = found.stages.practice.what_to_draw || found.title;
+    document.querySelector("#student-intent").value = found.learning_goal || "רציתי לבצע את התרגיל באופן מדויק.";
+  }
+  if (Array.isArray(found.categories)) {
+    document.querySelectorAll("input[name='category']").forEach((cb) => {
+      cb.checked = found.categories.includes(cb.value);
+    });
+  }
+
+  activeStage = "warmup";
+  activeDemoView = "steps";
+  activeDemoStepIndex = 0;
+  renderLessonStage();
+  renderDemoZone();
+}
+
+function renderLessonStage() {
+  if (!activeLesson || !activeLesson.stages) return;
+  document.querySelectorAll(".stage-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.stage === activeStage);
+  });
+  const stageObj = activeLesson.stages[activeStage] || activeLesson.stages.warmup;
+  if (!stageObj) return;
+  stageHeading.textContent = stageObj.title || "";
+
+  if (activeStage === "warmup") {
+    stageBody.textContent = stageObj.instructions || "";
+    const checks = (stageObj.checklist || []).map((c) => `<li>✓ ${escapeHtml(c)}</li>`).join("");
+    stageExtraDetails.innerHTML = checks ? `<ul class="stage-checklist">${checks}</ul>` : "";
+  } else if (activeStage === "demo") {
+    stageBody.textContent = stageObj.explanation || "";
+    stageExtraDetails.innerHTML = stageObj.key_principle
+      ? `<div class="principle-highlight"><strong>עיקרון מפתח:</strong> ${escapeHtml(stageObj.key_principle)}</div>`
+      : "";
+  } else if (activeStage === "practice") {
+    stageBody.textContent = stageObj.what_to_draw || "";
+    stageExtraDetails.innerHTML = `
+      <div class="practice-breakdown">
+        <div><strong>איך להתחיל:</strong> ${escapeHtml(stageObj.how_to_start || "")}</div>
+        <div><strong>מה לבדוק בעין:</strong> ${escapeHtml(stageObj.what_to_check || "")}</div>
+        <div><strong>תרגיל בסיסי:</strong> ${escapeHtml(stageObj.basic_exercise || "")}</div>
+        <div><strong>תרגיל אתגר:</strong> ${escapeHtml(stageObj.challenge_exercise || "")}</div>
+      </div>
+    `;
+  } else if (activeStage === "feedback") {
+    stageBody.textContent = stageObj.instructions || "";
+    stageExtraDetails.innerHTML = stageObj.observation_prompt
+      ? `<div class="principle-highlight"><strong>שאלה להתבוננות עצמית:</strong> ${escapeHtml(stageObj.observation_prompt)}</div>`
+      : "";
+  } else if (activeStage === "decision") {
+    stageBody.textContent = stageObj.instructions || "";
+    stageExtraDetails.innerHTML = activeLesson.alternative_explanation
+      ? `<div class="principle-highlight"><strong>טיפ להסבר חלופי:</strong> ${escapeHtml(activeLesson.alternative_explanation)}</div>`
+      : "";
+  }
+}
+
+function renderDemoZone() {
+  if (!activeLesson || !activeLesson.visual_materials) return;
+  const vm = activeLesson.visual_materials;
+  document.querySelectorAll(".demo-tab").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.demoView === activeDemoView);
+  });
+
+  if (activeDemoView === "steps") {
+    const steps = vm.step_by_step || [];
+    if (!steps.length) return;
+    if (activeDemoStepIndex >= steps.length) activeDemoStepIndex = 0;
+    const stepItem = steps[activeDemoStepIndex];
+    demoSvgContainer.innerHTML = stepItem.svg || "";
+    demoStepTitle.textContent = stepItem.title || "";
+    demoStepCaption.textContent = stepItem.caption || "";
+    demoStepControls.classList.remove("hidden");
+    demoStepIndicator.textContent = `שלב ${activeDemoStepIndex + 1} מתוך ${steps.length}`;
+  } else {
+    demoStepControls.classList.add("hidden");
+    const mapKey =
+      activeDemoView === "final"
+        ? "final_product"
+        : activeDemoView === "mistake"
+          ? "common_mistake"
+          : "correction_demo";
+    const block = vm[mapKey] || vm.final_product;
+    if (block) {
+      demoSvgContainer.innerHTML = block.svg || "";
+      demoStepTitle.textContent = block.title || "";
+      demoStepCaption.textContent = block.caption || "";
+    }
+  }
 }
 
 async function loadImageFromFile(file) {
@@ -217,6 +428,38 @@ function renderPreparedPreview() {
   annotationOverlay.style.display = overlayVisible ? "block" : "none";
 }
 
+function renderVisualAnnotationsOnOverlay(assessment) {
+  if (!findingRegionsLayer) return;
+  findingRegionsLayer.innerHTML = "";
+  if (!assessment) return;
+  const findings = [...(assessment.improvement_findings || []), ...(assessment.strengths || [])];
+  findings.forEach((f) => {
+    if (!f.region) return;
+    const x = Math.round(f.region.x * 100);
+    const y = Math.round(f.region.y * 100);
+    const w = Math.round(f.region.width * 100);
+    const h = Math.round(f.region.height * 100);
+    const isStrength = f.severity === "info";
+    const color = isStrength ? "#256f68" : "#c2501f";
+    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    rect.setAttribute("x", String(x));
+    rect.setAttribute("y", String(y));
+    rect.setAttribute("width", String(w));
+    rect.setAttribute("height", String(h));
+    rect.setAttribute("fill", "none");
+    rect.setAttribute("stroke", color);
+    rect.setAttribute("stroke-width", "1.1");
+    rect.setAttribute("stroke-dasharray", isStrength ? "none" : "2.5 1.5");
+    rect.setAttribute("rx", "2");
+    findingRegionsLayer.appendChild(rect);
+  });
+  if (selectedImage && findings.some((f) => f.region)) {
+    overlayVisible = true;
+    annotationOverlay.style.display = "block";
+    toggleOverlayButton.textContent = t("hideOverlay");
+  }
+}
+
 function preparedImageFile(originalFile) {
   return new Promise((resolve) => {
     previewCanvas.toBlob((blob) => {
@@ -235,6 +478,8 @@ function preprocessingMetadata(categories) {
     feedback_focus: categories,
     overlay_visible: overlayVisible,
     processed_before_analysis: true,
+    lesson_id: activeLesson ? activeLesson.lesson_id : "w1_d1",
+    parent_drawing_id: pendingParentDrawingId,
   };
 }
 
@@ -276,6 +521,7 @@ drawingForm.addEventListener("submit", async (event) => {
   }
 
   try {
+    await ensureStudentExists(studentId());
     setStatus(t("uploadingDrawing"));
     if (!selectedImage) {
       selectedImage = await loadImageFromFile(file);
@@ -287,6 +533,13 @@ drawingForm.addEventListener("submit", async (event) => {
     formData.append("task_description", document.querySelector("#task-description").value.trim());
     formData.append("student_intent", buildStudentIntent());
     formData.append("medium", "pencil");
+    if (activeLesson) {
+      formData.append("lesson_id", activeLesson.lesson_id);
+      formData.append("lesson_stage", activeStage);
+    }
+    if (pendingParentDrawingId) {
+      formData.append("parent_drawing_id", pendingParentDrawingId);
+    }
     const categories = Array.from(document.querySelectorAll("input[name='category']:checked")).map((item) => item.value);
     formData.append("preprocessing_metadata", JSON.stringify(preprocessingMetadata(categories)));
     formData.append("file", await preparedImageFile(file));
@@ -296,6 +549,9 @@ drawingForm.addEventListener("submit", async (event) => {
       throw new Error(await upload.text());
     }
     const drawing = await upload.json();
+    lastUploadedDrawingId = drawing.drawing_id;
+    pendingParentDrawingId = null;
+    if (revisionBanner) revisionBanner.classList.add("hidden");
 
     setStatus(t("requestingFeedback"));
     const feedback = await postJson("/feedback", {
@@ -307,9 +563,13 @@ drawingForm.addEventListener("submit", async (event) => {
       light_source_position: lightSourcePosition(),
       response_language: currentLanguage === "he" ? "hebrew" : "english",
       requested_categories: categories,
+      lesson_id: activeLesson ? activeLesson.lesson_id : "w1_d1",
     });
 
+    activeStage = "feedback";
+    renderLessonStage();
     renderFeedback(feedback);
+    renderVisualAnnotationsOnOverlay(feedback.assessment);
     await refreshStudentData();
     setStatus(t("feedbackReady"));
   } catch (error) {
@@ -347,10 +607,192 @@ toggleOverlayButton.addEventListener("click", () => {
 
 contrastInput.addEventListener("input", renderPreparedPreview);
 
+document.querySelectorAll(".stage-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    activeStage = tab.dataset.stage;
+    renderLessonStage();
+  });
+});
+
+document.querySelectorAll(".demo-tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    activeDemoView = tab.dataset.demoView;
+    renderDemoZone();
+  });
+});
+
+if (prevDemoStepBtn) {
+  prevDemoStepBtn.addEventListener("click", () => {
+    if (!activeLesson?.visual_materials?.step_by_step) return;
+    const len = activeLesson.visual_materials.step_by_step.length;
+    activeDemoStepIndex = (activeDemoStepIndex - 1 + len) % len;
+    renderDemoZone();
+  });
+}
+
+if (nextDemoStepBtn) {
+  nextDemoStepBtn.addEventListener("click", () => {
+    if (!activeLesson?.visual_materials?.step_by_step) return;
+    const len = activeLesson.visual_materials.step_by_step.length;
+    activeDemoStepIndex = (activeDemoStepIndex + 1) % len;
+    renderDemoZone();
+  });
+}
+
+if (zoomDemoBtn) {
+  zoomDemoBtn.addEventListener("click", () => {
+    if (!zoomModal) return;
+    zoomModalTitle.textContent = demoStepTitle.textContent || "הדגמה מוגדלת";
+    zoomModalBody.innerHTML = demoSvgContainer.innerHTML + `<p>${escapeHtml(demoStepCaption.textContent || "")}</p>`;
+    zoomModal.classList.remove("hidden");
+  });
+}
+
+if (closeZoomModalBtn) {
+  closeZoomModalBtn.addEventListener("click", () => {
+    if (zoomModal) zoomModal.classList.add("hidden");
+  });
+}
+
+if (weekSelector) {
+  weekSelector.addEventListener("change", () => {
+    const w = Number(weekSelector.value);
+    populateLessonSelector(w);
+    if (lessonSelector.value) {
+      selectLesson(lessonSelector.value);
+    }
+  });
+}
+
+if (lessonSelector) {
+  lessonSelector.addEventListener("change", async () => {
+    selectLesson(lessonSelector.value);
+    try {
+      await postJson(`/students/${encodeURIComponent(studentId())}/mode`, {
+        learning_mode: activeLearningMode,
+        selected_lesson_id: lessonSelector.value,
+      });
+    } catch (_) {
+      // ignore offline
+    }
+  });
+}
+
+document.querySelectorAll(".mode-btn").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    activeLearningMode = btn.dataset.mode;
+    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    try {
+      await postJson(`/students/${encodeURIComponent(studentId())}/mode`, {
+        learning_mode: activeLearningMode,
+        selected_lesson_id: activeLesson ? activeLesson.lesson_id : "w1_d1",
+      });
+      await refreshStudentData();
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+});
+
+if (uploadRevisionBtn) {
+  uploadRevisionBtn.addEventListener("click", () => {
+    pendingParentDrawingId = lastUploadedDrawingId;
+    if (revisionBanner) revisionBanner.classList.remove("hidden");
+    fileInput.focus();
+    setStatus("בחר צילום של הציור המתוקן והעלה אותו להשוואה מול הניסיון הקודם.");
+  });
+}
+
+if (cancelRevisionBtn) {
+  cancelRevisionBtn.addEventListener("click", () => {
+    pendingParentDrawingId = null;
+    if (revisionBanner) revisionBanner.classList.add("hidden");
+  });
+}
+
+async function submitLessonDecision(action) {
+  if (!activeLesson) return;
+  try {
+    const result = await postJson(`/students/${encodeURIComponent(studentId())}/lesson-decision`, {
+      lesson_id: activeLesson.lesson_id,
+      action,
+    });
+    setStatus(result.message_he || "ההחלטה נשמרה.");
+    if (result.current_lesson_id && result.current_lesson_id !== activeLesson.lesson_id) {
+      selectLesson(result.current_lesson_id);
+    } else if (action === "alternative_explanation") {
+      activeStage = "decision";
+      renderLessonStage();
+    }
+    await refreshStudentData();
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
+if (btnDecisionAdvance) btnDecisionAdvance.addEventListener("click", () => submitLessonDecision("advance"));
+if (btnDecisionPractice) btnDecisionPractice.addEventListener("click", () => submitLessonDecision("practice_more"));
+if (btnDecisionAlt) btnDecisionAlt.addEventListener("click", () => submitLessonDecision("alternative_explanation"));
+if (btnDecisionOverride) btnDecisionOverride.addEventListener("click", () => submitLessonDecision("manual_override"));
+
 async function refreshStudentData() {
   const id = studentId();
   if (!id) return;
-  await Promise.all([loadSkills(id), loadHistory(id)]);
+  await Promise.all([loadSkills(id), loadHistory(id), loadStudentProgress(id)]);
+}
+
+async function loadStudentProgress(id) {
+  const response = await fetch(`/students/${encodeURIComponent(id)}/progress`);
+  if (!response.ok) return;
+  const prog = await response.json();
+  activeLearningMode = prog.learning_mode || "guided";
+  document.querySelectorAll(".mode-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mode === activeLearningMode);
+  });
+
+  if (curriculumData && !activeLesson && prog.current_lesson_id) {
+    selectLesson(prog.current_lesson_id);
+  }
+  if (progressSummaryLine) {
+    progressSummaryLine.innerHTML = `<strong>שבוע ${prog.current_week} · שיעור נוכחי: ${escapeHtml(prog.current_lesson_id)}</strong> · שיעורים שהושלמו: ${prog.completed_lessons.length}`;
+  }
+  if (systemRecommendationText) {
+    if (activeLearningMode === "personal_challenge" && prog.personal_challenge) {
+      systemRecommendationText.textContent = `${prog.personal_challenge.title}: ${prog.personal_challenge.task_description}`;
+      document.querySelector("#task-description").value = prog.personal_challenge.task_description;
+    } else {
+      systemRecommendationText.textContent = prog.system_recommendation || "";
+    }
+  }
+  renderComparisonPairs(prog.comparison_pairs || []);
+}
+
+function renderComparisonPairs(pairs) {
+  if (!comparisonGalleryEl) return;
+  if (!pairs.length) {
+    comparisonGalleryEl.innerHTML = "";
+    return;
+  }
+  comparisonGalleryEl.innerHTML = pairs
+    .slice(0, 2)
+    .map(
+      (pair) => `
+      <div class="comparison-card">
+        <strong>${escapeHtml(pair.label_he)}</strong>
+        <div class="comparison-pair-grid">
+          <figure>
+            <img src="${escapeHtml(pair.earlier.storage_url)}" alt="ציור קודם" loading="lazy" />
+            <figcaption>ניסיון ${pair.earlier.attempt_number || 1} (${escapeHtml(pair.earlier.lesson_id || "")})</figcaption>
+          </figure>
+          <figure>
+            <img src="${escapeHtml(pair.later.storage_url)}" alt="ציור מתוקן/אחרון" loading="lazy" />
+            <figcaption>ניסיון ${pair.later.attempt_number || 2} (${escapeHtml(pair.later.lesson_id || "")})</figcaption>
+          </figure>
+        </div>
+      </div>
+    `,
+    )
+    .join("");
 }
 
 async function loadSkills(id) {
@@ -363,12 +805,20 @@ async function loadSkills(id) {
     return;
   }
   skillsEl.className = "";
-  skillsEl.innerHTML = skills.map((skill) => `
+  skillsEl.innerHTML = skills
+    .map(
+      (skill) => `
     <div class="list-item">
-      <strong>${escapeHtml(skill.skill_id)}</strong>
+      <div class="topbar">
+        <strong>${escapeHtml(skill.skill_id)}</strong>
+        <span class="badge">Rubric ${skill.rubric_level ?? 0}/3</span>
+      </div>
+      <div>${escapeHtml(skill.rubric_label_he || "")}</div>
       <div>${t("latest")} ${skill.latest_score.toFixed(2)} · ${t("average")} ${skill.average_score.toFixed(2)} · ${skill.observation_count} ${t("observations")}</div>
     </div>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 async function loadHistory(id) {
@@ -381,23 +831,39 @@ async function loadHistory(id) {
     return;
   }
   historyEl.className = "";
-  historyEl.innerHTML = drawings.map((drawing) => `
-    <div class="list-item">
-      <strong>${escapeHtml(drawing.task_description || t("drawing"))}</strong>
-      <div>${escapeHtml(drawing.medium || t("pencil"))} · ${escapeHtml(drawing.mime_type)}</div>
+  historyEl.innerHTML = drawings
+    .map(
+      (drawing) => `
+    <div class="list-item history-drawing-item">
+      <div class="topbar">
+        <strong>${escapeHtml(drawing.task_description || t("drawing"))}</strong>
+        <span class="badge">ניסיון ${drawing.attempt_number || 1}${drawing.is_baseline ? " · ציור השוואה" : ""}</span>
+      </div>
+      <div>${escapeHtml(drawing.lesson_id || "")} · ${escapeHtml(drawing.medium || t("pencil"))} · ${escapeHtml(drawing.mime_type)}</div>
     </div>
-  `).join("");
+  `,
+    )
+    .join("");
 }
 
 function renderFeedback(feedback) {
+  if (uploadRevisionBtn && lastUploadedDrawingId) {
+    uploadRevisionBtn.classList.remove("hidden");
+  }
   if (feedback.status === "clarification_required") {
     feedbackEl.className = "";
     feedbackEl.innerHTML = `
-      <div class="feedback-card">
+      <div class="feedback-card warning-card">
         <strong>${t("clarificationNeeded")}</strong>
         <div>${escapeHtml(feedback.clarification_question || "")}</div>
+        ${
+          feedback.assessment?.uncertainties?.length
+            ? `<p>${escapeHtml(feedback.assessment.uncertainties.join(" "))}</p>`
+            : ""
+        }
       </div>
     `;
+    if (decisionControls) decisionControls.classList.add("hidden");
     return;
   }
   const teaching = feedback.teaching;
@@ -406,10 +872,45 @@ function renderFeedback(feedback) {
     feedbackEl.innerHTML = feedback.warnings?.length ? warningCard(feedback) : escapeHtml(t("noTeaching"));
     return;
   }
+
+  const uncertaintiesHtml = feedback.assessment?.uncertainties?.length
+    ? `<div class="feedback-card uncertainty-box"><strong>הבחנה בין ממצא מאומת לאי-ודאות בצילום:</strong><div>${escapeHtml(
+        feedback.assessment.uncertainties.join(" | "),
+      )}</div></div>`
+    : "";
+
+  const summaryListHtml = teaching.improvement_points_summary?.length
+    ? `<div class="feedback-card"><strong>${t("upToThreePoints")} (עד 3 נקודות):</strong><ol class="steps">${teaching.improvement_points_summary
+        .slice(0, 3)
+        .map((pt) => `<li>${escapeHtml(pt)}</li>`)
+        .join("")}</ol></div>`
+    : "";
+
+  const whyHtml = teaching.why_it_matters
+    ? `<div class="feedback-card"><strong>${t("whyItMatters")}:</strong><div>${escapeHtml(teaching.why_it_matters)}</div></div>`
+    : "";
+
+  const obsQuestionHtml = teaching.observation_question
+    ? `<div class="feedback-card highlight-question"><strong>${t("observationQuestion")}:</strong><div>${escapeHtml(
+        teaching.observation_question,
+      )}</div></div>`
+    : "";
+
+  const altHtml = teaching.alternative_explanation
+    ? `<div class="feedback-card"><strong>הסבר חלופי מותאם אישית:</strong><div>${escapeHtml(
+        teaching.alternative_explanation,
+      )}</div></div>`
+    : "";
+
   feedbackEl.className = "";
   feedbackEl.innerHTML = `
     ${teaching.strength ? pointCard(t("strength"), teaching.strength) : ""}
+    ${summaryListHtml}
     ${pointCard(t("mainImprovement"), teaching.primary_improvement)}
+    ${whyHtml}
+    ${obsQuestionHtml}
+    ${altHtml}
+    ${uncertaintiesHtml}
     <div class="feedback-card">
       <strong>${escapeHtml(teaching.exercise.title)}</strong>
       <div>${teaching.exercise.duration_minutes} ${t("minutes")}</div>
@@ -418,6 +919,17 @@ function renderFeedback(feedback) {
       </ol>
     </div>
   `;
+
+  if (decisionControls) {
+    decisionControls.classList.remove("hidden");
+    const recMap = {
+      advance: "המלצת המורה: הציור מראה שליטה טובה — מומלץ להמשיך לשיעור הבא!",
+      practice_more: "המלצת המורה: בצע ניסיון מתוקן אחד לפי ההנחיה למעלה כדי לבסס את המיומנות.",
+      alternative_explanation: "המלצת המורה: זיהינו קושי חוזר — מומלץ להיעזר בהסבר החלופי הפשוט יותר ולנסות שוב.",
+    };
+    teacherRecommendationBanner.textContent =
+      recMap[teaching.recommended_next_action] || recMap.practice_more;
+  }
 }
 
 function exerciseStepItem(step) {
@@ -472,8 +984,8 @@ function guideForStep(step) {
   return {
     kind: "cube",
     text: currentLanguage === "he"
-      ? "לפני הפרטים, בנה קובייה פשוטה עם פאה קדמית, פאה עליונה ופאה צדדית. כששלוש הפאות ברורות, קל יותר להחליט איפה האור, איפה הכהה ואיפה הצל."
-      : "Before adding details, build a simple cube with a front face, top face, and side face. Once the three planes are clear, it is easier to decide where the light, dark, and shadow belong.",
+      ? "לפני הפרטים, בנה צורה פשוטה עם ציר אמצע וקווי בנייה בהירים. כשהמבנה ברור, קל יותר להחליט איפה להדגיש את הקו."
+      : "Before adding details, build a simple form with light construction lines.",
   };
 }
 
@@ -514,7 +1026,7 @@ function pointCard(label, point) {
     <div class="feedback-card">
       <strong>${label}: ${escapeHtml(point.title)}</strong>
       <div>${escapeHtml(point.explanation)}</div>
-      <p>${escapeHtml(point.practical_action)}</p>
+      <p><strong>הוראת ביצוע:</strong> ${escapeHtml(point.practical_action)}</p>
     </div>
   `;
 }
@@ -530,4 +1042,4 @@ function escapeHtml(value) {
 
 applyLanguage(currentLanguage);
 syncActiveStudent();
-refreshStudentData();
+loadCurriculumAndInit();

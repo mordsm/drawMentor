@@ -19,6 +19,9 @@ class TeachingPreferences(BaseModel):
 class TeachingInput(BaseModel):
     assessment: AssessmentOutput
     preferences: TeachingPreferences = Field(default_factory=TeachingPreferences)
+    lesson_id: str | None = None
+    attempt_number: int = 1
+    repeated_difficulty_skills: list[str] = Field(default_factory=list)
 
 
 class FeedbackPoint(BaseModel):
@@ -42,3 +45,8 @@ class TeachingOutput(BaseModel):
     optional_additional_point: FeedbackPoint | None = None
     exercise: Exercise
     assessment_finding_ids_used: list[str]
+    why_it_matters: str = ""
+    observation_question: str = ""
+    improvement_points_summary: list[str] = Field(default_factory=list)
+    recommended_next_action: Literal["advance", "practice_more", "alternative_explanation"] = "practice_more"
+    alternative_explanation: str | None = None
