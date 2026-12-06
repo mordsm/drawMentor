@@ -66,8 +66,33 @@ DrawMentor has been upgraded from a drawing feedback analyzer into a **personal 
 
 ### Automated Offline Suite (Mock Mode)
 - Command: `C:\workspace\drawMentor\.venv\Scripts\python.exe -m pytest -v`
-- Result: **42 passed, 1 skipped (opt-in live OpenAI test), 0 failed** in `7.28s`.
-- Baseline regression resolved: `test_repeated_difficulty_triggers_alternative_explanation` (previously failing at baseline) now passes deterministically via `DecisionEngine`.
+- Result: **47 passed, 1 skipped (opt-in live OpenAI test), 0 failed**.
+- Baseline regression resolved: `test_repeated_difficulty_triggers_alternative_explanation` now passes deterministically via `DecisionEngine`.
+- Production readiness suite (`tests/test_production_readiness.py`): **5/5 passed** covering Auth/JWT, cross-tenant `403` isolation, protected `/drawings/{id}/image`, WebSocket token auth, `verify=True` TLS default, production config guard, AI rate-limiting (`429`), daily AI budget cap (`429` without mock fallback), Pillow JPEG pixel quality & change detection, shared `SessionFrameStore`, and Level 3 server-side STT endpoint.
+
+---
+
+## 5. Production Readiness Hardening (P0 → P1 → P2 Completed)
+
+| Priority | Capability | Status | Files |
+|---|---|---|---|
+| **P0** | Auth (`PBKDF2-SHA256` + HS256 JWT), Tenant Isolation & WebSocket Token Check | **Implemented & Verified** | `drawmentor/security.py`, `drawmentor/api_auth.py`, `drawmentor/api.py`, `drawmentor/api_tutor.py`, `alembic/versions/0005_production_security.py` |
+| **P0** | Protected Drawing Serving (`/drawings/{id}/image`) + auto-disable public `/images` in `PRODUCTION_MODE` | **Implemented & Verified** | `drawmentor/api_auth.py`, `drawmentor/main.py` |
+| **P0** | Secure TLS (`OPENAI_TLS_VERIFY=true` default + optional `OPENAI_CA_BUNDLE`) | **Implemented & Verified** | `drawmentor/config.py`, `drawmentor/model_provider.py` |
+| **P0** | Sliding-Window Rate Limiting (`429`) & Daily AI Cost Budget Cap (`api_usage_logs`) | **Implemented & Verified** | `drawmentor/rate_limit.py`, `drawmentor/db/models.py`, `drawmentor/api.py`, `drawmentor/api_tutor.py` |
+| **P0** | Production Deployment Stack (Dockerfile, Postgres + Redis + Caddy HTTPS, local launcher) | **Implemented** | `Dockerfile`, `docker-compose.prod.yml`, `Caddyfile`, `.env.production.example`, `scripts/start_drawmentor.ps1` |
+| **P1** | `Pillow` Installed + Full JPEG/WebP/PNG Pixel Quality & Change Detection | **Implemented & Verified** | `pyproject.toml`, `drawmentor/image_quality.py` |
+| **P1** | Multi-Worker Shared `SessionFrameStore` (`InMemoryFrameStore` + `RedisFrameStore`) | **Implemented & Verified** | `drawmentor/state_store.py`, `drawmentor/coaching/session_manager.py` |
+| **P2** | Level 3 Server-Side STT Fallback Endpoint (`/coaching/sessions/{id}/transcribe`) | **Implemented & Verified** | `drawmentor/coaching/voice_stt.py`, `drawmentor/api_tutor.py` |
+| **P2** | Structured JSON Request Logging (`X-Request-Id`), `/metrics`, & GitHub Actions CI | **Implemented & Verified** | `drawmentor/main.py`, `drawmentor/api_auth.py`, `.github/workflows/ci.yml` |
+
+---
+
+## 6. Remaining Operational Steps for External Launch
+
+1. **Physical Camera & Microphone E2E Check:** Launch via `.\scripts\start_drawmentor.ps1` and test `http://127.0.0.1:8011` in Chrome/Edge with real webcam + microphone permissions for Levels 2 & 3.
+2. **Real Domain & Cloud Deployment:** Copy `.env.production.example` to `.env.production` with strong secrets and run `docker compose -f docker-compose.prod.yml up -d --build` on a host with ports 80/443 for automatic Caddy HTTPS.
+3. **Sub-2s Continuous Video/Voice Streaming (Optional Future Upgrade):** Current OpenAI REST Responses API (`gpt-4.1-mini`) measures ~21–24s per full vision+teaching turn; sub-2s continuous streaming requires adopting a WebRTC Multimodal Realtime API (OpenAI Realtime / Gemini Live).
 
 ### Opt-In Live OpenAI Integration Test
 - Command: `RUN_LIVE_OPENAI_TESTS=1 C:\workspace\drawMentor\.venv\Scripts\python.exe -m pytest tests/test_live_openai_integration.py -v -s`

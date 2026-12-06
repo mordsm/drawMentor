@@ -1,0 +1,35 @@
+name: DrawMentor CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  test-and-migrate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[test]"
+
+      - name: Verify Alembic migrations (0001 -> head)
+        env:
+          DATABASE_URL: sqlite:///./ci_alembic.db
+        run: alembic upgrade head
+
+      - name: Run automated offline test suite (Mock mode)
+        env:
+          MODEL_PROVIDER: mock
+          AUTH_MODE: disabled
+        run: pytest -v
