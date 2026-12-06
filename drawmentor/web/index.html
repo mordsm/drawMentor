@@ -18,6 +18,9 @@
             </div>
           </div>
           <p data-i18n="subtitle">מורה אישי אינטראקטיבי לציור: תוכנית 12 שבועות מרמת אפס ועד ציור עצמאי.</p>
+          <div id="model-mode-banner" class="model-mode-banner" role="status" aria-live="polite">
+            טוען סטטוס מודל...
+          </div>
         </header>
 
         <section class="student-summary">
@@ -245,6 +248,177 @@
       </section>
     </main>
 
+    <!-- תוכנית אישית, גרף מיומנויות, מרכז ידע והדגמות גאומטריות -->
+    <section class="tutor-wide-shell" aria-label="תוכנית אישית וגרף מיומנויות">
+      <div class="panel">
+        <div class="topbar">
+          <h2>תוכנית לימודים אישית וגרף מיומנויות (Skill Graph)</h2>
+          <button type="button" id="refresh-plan-btn" class="secondary-button">רענן תוכנית ונתונים</button>
+        </div>
+        <div class="plan-controls-grid">
+          <label>
+            <span>קצב למידה</span>
+            <select id="plan-pace-select">
+              <option value="relaxed">רגוע (3 מפגשים · 15 דק')</option>
+              <option value="standard" selected>רגיל (5 מפגשים · 30 דק')</option>
+              <option value="intensive">מואץ (6 מפגשים · 45 דק')</option>
+            </select>
+          </label>
+          <label>
+            <span>בחירת מוקד / מיומנות מטרה</span>
+            <select id="plan-focus-skill">
+              <option value="">אוטומטי לפי פערים וגרף מיומנויות</option>
+              <option value="line_control">שליטה בקו</option>
+              <option value="observation">התבוננות מדויקת</option>
+              <option value="basic_shapes">צורות בסיסיות ונפח</option>
+              <option value="proportion">פרופורציות</option>
+              <option value="perspective.one_point">פרספקטיבה — נקודת מגוז אחת</option>
+              <option value="perspective.two_point">פרספקטיבה — שתי נקודות מגוז</option>
+              <option value="perspective.three_point">פרספקטיבה — שלוש נקודות מגוז</option>
+              <option value="light_and_shadow">אור וצל</option>
+              <option value="composition">קומפוזיציה</option>
+              <option value="textures">מרקמים וחומרים</option>
+            </select>
+          </label>
+          <div class="plan-action-btns">
+            <button type="button" id="save-plan-prefs-btn">שמור העדפות קצב ומוקד</button>
+            <button type="button" id="conscious-skip-btn" class="secondary-button">דילוג מודע על המיומנות הנוכחית</button>
+          </div>
+        </div>
+        <div id="personalized-plan-box" class="tutor-grid-2"></div>
+        <div id="skill-graph-grid" class="skill-graph-grid"></div>
+        <div class="tutor-grid-2">
+          <div>
+            <h3>היסטוריית החלטות המורה (DecisionEngine) וזמן תרגול</h3>
+            <div id="decisions-log-box" class="empty">טוען החלטות...</div>
+          </div>
+          <div>
+            <h3>מאגר ידע (Knowledge Base) + גשר LLM Wiki</h3>
+            <div class="row">
+              <input id="kb-search-input" type="search" placeholder="חפש טכניקה, תרגיל או שגיאה נפוצה..." />
+              <button type="button" id="kb-search-btn" class="secondary-button">חיפוש</button>
+            </div>
+            <div id="kb-results-box" class="kb-results-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- סטודיו ליווי בזמן אמת — שלוש רמות חובה (רמה 1 / רמה 2 / רמה 3) -->
+    <section id="realtime-coaching-studio" class="tutor-wide-shell" aria-label="סטודיו ליווי בזמן אמת">
+      <div class="panel">
+        <div class="topbar">
+          <h2>סטודיו ליווי ציור בזמן אמת (3 רמות פעילות)</h2>
+          <span id="rt-telemetry-badge" class="badge">השהיה: — ms · עלות משוערת: $0.000</span>
+        </div>
+
+        <div class="rt-level-tabs" role="tablist" aria-label="רמות ליווי בזמן אמת">
+          <button type="button" class="mode-btn active" data-rt-level="1">רמה 1: שלב-אחר-שלב לפי דרישה</button>
+          <button type="button" class="mode-btn" data-rt-level="2">רמה 2: ניטור צילומים תקופתי (מצלמה)</button>
+          <button type="button" class="mode-btn" data-rt-level="3">רמה 3: מורה חי במצלמה + קול</button>
+        </div>
+
+        <div id="rt-level-disclaimer" class="feedback-card warning-card">
+          רמה 1: תרגול מודרך שלב-אחר-שלב עם צילום/העלאה לפי דרישה.
+        </div>
+
+        <div class="plan-controls-grid">
+          <label>
+            <span>מיומנות לתרגול חי</span>
+            <select id="rt-skill-select">
+              <option value="perspective.one_point">פרספקטיבה — נקודת מגוז אחת</option>
+              <option value="perspective.two_point">פרספקטיבה — שתי נקודות מגוז</option>
+              <option value="perspective.three_point">פרספקטיבה — שלוש נקודות מגוז</option>
+              <option value="proportion">פרופורציות</option>
+              <option value="light_and_shadow">אור וצל (מקור אור יחיד)</option>
+              <option value="line_control">שליטה בקו (Ghosting)</option>
+              <option value="basic_shapes">צורות בסיסיות ונפח</option>
+            </select>
+          </label>
+          <label>
+            <span>מרווח צילום (רמה 2/3, שניות)</span>
+            <select id="rt-interval-select">
+              <option value="3">כל 3 שניות</option>
+              <option value="5" selected>כל 5 שניות</option>
+              <option value="8">כל 8 שניות</option>
+              <option value="15">כל 15 שניות</option>
+            </select>
+          </label>
+          <label>
+            <span>תדירות משוב (רמה 2/3)</span>
+            <select id="rt-frequency-select">
+              <option value="low">נמוכה (פחות הפרעות)</option>
+              <option value="medium" selected>בינונית (מאוזן)</option>
+              <option value="high">גבוהה (ליווי צמוד)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="rt-consent-row">
+          <label class="checkbox-row">
+            <input type="checkbox" id="rt-media-consent" />
+            <span>אני מאשר/ת במפורש הפעלת מצלמה/מיקרופון לצורך ליווי הציור (מדיה לא נשמרת ללא אישור)</span>
+          </label>
+          <button type="button" id="rt-start-session-btn">התחל סשן ליווי</button>
+          <button type="button" id="rt-pause-btn" class="secondary-button hidden">השהה</button>
+          <button type="button" id="rt-resume-btn" class="secondary-button hidden">המשך</button>
+          <button type="button" id="rt-stop-btn" class="secondary-button hidden">עצור מצלמה/מיקרופון</button>
+        </div>
+
+        <div id="rt-session-workspace" class="rt-workspace hidden">
+          <div class="tutor-grid-2">
+            <div>
+              <div class="topbar">
+                <strong id="rt-camera-status-badge" class="badge">סטטוס: ממתין</strong>
+                <button type="button" id="rt-skip-step-btn" class="secondary-button">דילוג מודע על שלב</button>
+              </div>
+              <div id="rt-steps-list" class="rt-steps-list"></div>
+
+              <!-- רמה 1: צילום / העלאה לפי דרישה -->
+              <div id="rt-level1-controls" class="feedback-card">
+                <strong>צילום / העלאת שלב נוכחי לבדיקה</strong>
+                <input type="file" id="rt-step-file" accept="image/png,image/jpeg,image/webp" />
+                <button type="button" id="rt-submit-step-btn">בדוק שלב זה עכשיו</button>
+              </div>
+
+              <!-- רמה 2 ו-3: מצלמה חיה -->
+              <div id="rt-camera-box" class="hidden">
+                <video id="rt-video" autoplay playsinline muted class="rt-video"></video>
+                <canvas id="rt-capture-canvas" class="hidden"></canvas>
+                <div class="rt-voice-controls" id="rt-level3-voice-controls">
+                  <button type="button" id="rt-mic-btn">דבר אל המורה (STT)</button>
+                  <button type="button" id="rt-barge-in-btn" class="secondary-button">קטיעת דיבור (Barge-in)</button>
+                  <button type="button" id="rt-repeat-btn" class="secondary-button">חזור על ההנחיה</button>
+                  <button type="button" id="rt-mute-btn" class="secondary-button">השתק קול</button>
+                </div>
+              </div>
+
+              <!-- שאלה בהקשר הציור (טקסט או קול) -->
+              <div class="feedback-card">
+                <strong>שאל את המורה בהקשר הציור הנוכחי</strong>
+                <div class="row">
+                  <input type="text" id="rt-question-input" placeholder="למשל: למה הקובייה נראית עקומה? או: תראה הדגמה" />
+                  <button type="button" id="rt-ask-btn" class="secondary-button">שאל</button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div id="rt-live-feed" class="feedback-card" aria-live="polite">
+                <strong>משוב המורה בזמן אמת</strong>
+                <div id="rt-live-message">התחל סשן כדי לקבל הנחיות והדגמות גאומטריות.</div>
+              </div>
+              <div id="rt-fallback-box" class="feedback-card provider-error-card hidden" role="alert"></div>
+              <div id="rt-demo-box" class="feedback-card svg-demo-card">
+                <strong>הדגמה גאומטרית לשלב הנוכחי</strong>
+                <div id="rt-demo-svg"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- מודאל הגדלת תמונות הדגמה (Zoom) -->
     <div id="zoom-modal" class="zoom-modal hidden" role="dialog" aria-modal="true" aria-label="הגדלת הדגמה">
       <div class="zoom-modal-content">
@@ -257,5 +431,6 @@
     </div>
 
     <script src="/static/app.js"></script>
+    <script src="/static/realtime_studio.js"></script>
   </body>
 </html>

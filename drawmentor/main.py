@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from drawmentor.api import router
+from drawmentor.api_tutor import tutor_router
 from drawmentor.config import get_settings
 from drawmentor.db.session import init_db
 
@@ -27,6 +28,7 @@ def create_app(*, initialize_database: bool = True) -> FastAPI:
     )
 
     app.include_router(router)
+    app.include_router(tutor_router)
     settings = get_settings()
     settings.image_storage_path.mkdir(parents=True, exist_ok=True)
     web_root = Path(__file__).parent / "web"

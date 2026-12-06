@@ -850,6 +850,18 @@ function renderFeedback(feedback) {
   if (uploadRevisionBtn && lastUploadedDrawingId) {
     uploadRevisionBtn.classList.remove("hidden");
   }
+  if (feedback.status === "provider_failed") {
+    feedbackEl.className = "";
+    feedbackEl.innerHTML = `
+      <div class="feedback-card provider-error-card" role="alert">
+        <strong>שגיאת ספק AI — האבחון לא הוחלף ב-Mock</strong>
+        <div>${escapeHtml(feedback.provider_error || "הקריאה למודל האמיתי נכשלה. בדוק חיבור רשת / מפתח API ונסה שוב.")}</div>
+        <small>מצב מודל: ${escapeHtml(feedback.model_provider || "openai")} (${escapeHtml(feedback.model_name || "")})</small>
+      </div>
+    `;
+    if (decisionControls) decisionControls.classList.add("hidden");
+    return;
+  }
   if (feedback.status === "clarification_required") {
     feedbackEl.className = "";
     feedbackEl.innerHTML = `
@@ -873,6 +885,36 @@ function renderFeedback(feedback) {
     return;
   }
 
+  const providerBannerHtml = feedback.is_mock
+    ? `<div class="feedback-card mock-warning-card"><strong>שים לב: מצב Mock פעיל</strong><div>תוצאות אלו הן סימולציה דטרמיניסטית לבדיקות ואינן אבחון ראייה אמיתי.</div></div>`
+    : `<div class="feedback-card real-model-card"><strong>אבחון מודל אמיתי (${escapeHtml(feedback.model_name || "OpenAI")})</strong></div>`;
+
+  const decisionHtml = feedback.decision
+    ? `<div class="feedback-card decision-rationale-card"><strong>החלטת מנוע החוקים (${escapeHtml(feedback.decision.rule_id || "")}):</strong><div>${escapeHtml(
+        feedback.decision.rationale_he || "",
+      )}</div></div>`
+    : "";
+
+  const hintsHtml = teaching.hints_before_solution?.length
+    ? `<details class="feedback-card"><summary><strong>רמזים מדורגים לפני הפתרון המלא</strong></summary><ul class="steps">${teaching.hints_before_solution
+        .map((h) => `<li>${escapeHtml(h)}</li>`)
+        .join("")}</ul></details>`
+    : "";
+
+  const socraticHtml = teaching.socratic_questions?.length
+    ? `<div class="feedback-card highlight-question"><strong>שאלות סוקרטיות להתבוננות:</strong><ul class="steps">${teaching.socratic_questions
+        .map((q) => `<li>${escapeHtml(q)}</li>`)
+        .join("")}</ul></div>`
+    : "";
+
+  const checkHtml = teaching.understanding_check_question
+    ? `<div class="feedback-card"><strong>בדיקת הבנה:</strong><div>${escapeHtml(teaching.understanding_check_question)}</div></div>`
+    : "";
+
+  const svgDemoHtml = feedback.svg_demonstration?.svg
+    ? `<div class="feedback-card svg-demo-card"><strong>${escapeHtml(feedback.svg_demonstration.title_he || "הדגמה גאומטרית")}</strong><div class="svg-demo-wrap">${feedback.svg_demonstration.svg}</div></div>`
+    : "";
+
   const uncertaintiesHtml = feedback.assessment?.uncertainties?.length
     ? `<div class="feedback-card uncertainty-box"><strong>הבחנה בין ממצא מאומת לאי-ודאות בצילום:</strong><div>${escapeHtml(
         feedback.assessment.uncertainties.join(" | "),
@@ -880,8 +922,8 @@ function renderFeedback(feedback) {
     : "";
 
   const summaryListHtml = teaching.improvement_points_summary?.length
-    ? `<div class="feedback-card"><strong>${t("upToThreePoints")} (עד 3 נקודות):</strong><ol class="steps">${teaching.improvement_points_summary
-        .slice(0, 3)
+    ? `<div class="feedback-card"><strong>${t("upToThreePoints")} (עד 2 תיקונים ממוקדים):</strong><ol class="steps">${teaching.improvement_points_summary
+        .slice(0, 2)
         .map((pt) => `<li>${escapeHtml(pt)}</li>`)
         .join("")}</ol></div>`
     : "";
@@ -890,7 +932,7 @@ function renderFeedback(feedback) {
     ? `<div class="feedback-card"><strong>${t("whyItMatters")}:</strong><div>${escapeHtml(teaching.why_it_matters)}</div></div>`
     : "";
 
-  const obsQuestionHtml = teaching.observation_question
+  const obsQuestionHtml = teaching.observation_question && !teaching.socratic_questions?.length
     ? `<div class="feedback-card highlight-question"><strong>${t("observationQuestion")}:</strong><div>${escapeHtml(
         teaching.observation_question,
       )}</div></div>`
@@ -904,12 +946,18 @@ function renderFeedback(feedback) {
 
   feedbackEl.className = "";
   feedbackEl.innerHTML = `
+    ${providerBannerHtml}
+    ${decisionHtml}
     ${teaching.strength ? pointCard(t("strength"), teaching.strength) : ""}
     ${summaryListHtml}
     ${pointCard(t("mainImprovement"), teaching.primary_improvement)}
     ${whyHtml}
+    ${hintsHtml}
+    ${socraticHtml}
     ${obsQuestionHtml}
+    ${checkHtml}
     ${altHtml}
+    ${svgDemoHtml}
     ${uncertaintiesHtml}
     <div class="feedback-card">
       <strong>${escapeHtml(teaching.exercise.title)}</strong>
@@ -919,6 +967,9 @@ function renderFeedback(feedback) {
       </ol>
     </div>
   `;
+  if (typeof window.refreshTutorPanels === "function") {
+    window.refreshTutorPanels();
+  }
 
   if (decisionControls) {
     decisionControls.classList.remove("hidden");
