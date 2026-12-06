@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import time
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session
 from drawmentor.db import models
 from drawmentor.db.session import get_db
 from drawmentor.dependencies import get_image_storage, get_model_provider
+from drawmentor.rate_limit import enforce_daily_ai_budget, enforce_rate_limit, record_api_usage
+from drawmentor.security import AuthPrincipal, enforce_student_access, get_current_principal
 from drawmentor.agents.assessment import AssessmentAgent
 from drawmentor.agents.teaching import TeachingAgent
 from drawmentor.contracts import AgentRequest, AgentResponse
@@ -67,7 +70,12 @@ def health(provider=Depends(get_model_provider)) -> dict:
 
 
 @router.post("/students", response_model=StudentResponse)
-def create_student(request: CreateStudentRequest, db: Session = Depends(get_db)) -> StudentResponse:
+def create_student(
+    request: CreateStudentRequest,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> StudentResponse:
+    enforce_student_access(request.student_id, principal)
     student = StudentRepository(db).create_or_update(
         student_id=request.student_id,
         display_name=request.display_name,
@@ -85,7 +93,12 @@ def create_student(request: CreateStudentRequest, db: Session = Depends(get_db))
 
 
 @router.get("/students/{student_id}", response_model=StudentResponse)
-def get_student(student_id: str, db: Session = Depends(get_db)) -> StudentResponse:
+def get_student(
+    student_id: str,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> StudentResponse:
+    enforce_student_access(student_id, principal)
     student = StudentRepository(db).get(student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="student_not_found")
@@ -93,7 +106,13 @@ def get_student(student_id: str, db: Session = Depends(get_db)) -> StudentRespon
 
 
 @router.patch("/students/{student_id}", response_model=StudentResponse)
-def update_student(student_id: str, request: UpdateStudentRequest, db: Session = Depends(get_db)) -> StudentResponse:
+def update_student(
+    student_id: str,
+    request: UpdateStudentRequest,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> StudentResponse:
+    enforce_student_access(student_id, principal)
     changes = request.model_dump(exclude_unset=True)
     if "preferences" in changes:
         changes["preferences_json"] = changes.pop("preferences")
@@ -152,7 +171,9 @@ async def upload_drawing(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     storage: ImageStorageService = Depends(get_image_storage),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> DrawingResponse:
+    enforce_student_access(student_id, principal)
     student = db.get(models.Student, student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="student_not_found")
@@ -255,16 +276,40 @@ async def request_feedback(
     request: FeedbackRequest,
     db: Session = Depends(get_db),
     provider=Depends(get_model_provider),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> FeedbackResponse:
+    enforce_student_access(request.student_id, principal)
+    enforce_rate_limit(bucket_key=request.student_id, is_ai_endpoint=True)
+    is_mock = bool(getattr(provider, "is_mock", False))
+    est_cost = 0.0 if is_mock else 0.0031
+    enforce_daily_ai_budget(
+        db,
+        student_id=request.student_id,
+        estimated_call_cost_usd=est_cost,
+        is_mock=is_mock,
+    )
+    t0 = time.perf_counter()
     workflow = DrawingFeedbackWorkflow(
         db=db,
         assessment_agent=AssessmentAgent(provider),
         teaching_agent=TeachingAgent(provider),
     )
     try:
-        return await workflow.run(request)
+        resp = await workflow.run(request)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    record_api_usage(
+        db,
+        student_id=request.student_id,
+        endpoint="/feedback",
+        model_provider=resp.model_provider,
+        model_name=resp.model_name,
+        estimated_cost_usd=est_cost if resp.status == "success" and not resp.is_mock else 0.0,
+        latency_ms=elapsed_ms,
+        status_code=200 if resp.status != "provider_failed" else 502,
+    )
+    return resp
 
 
 @router.get("/students/{student_id}/feedback", response_model=list[FeedbackHistoryItem])
@@ -272,7 +317,9 @@ def list_student_feedback(
     student_id: str,
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> list[FeedbackHistoryItem]:
+    enforce_student_access(student_id, principal)
     student = db.get(models.Student, student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="student_not_found")
@@ -303,7 +350,9 @@ def list_student_feedback(
 def list_student_skill_progress(
     student_id: str,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> list[SkillProgressItem]:
+    enforce_student_access(student_id, principal)
     student = db.get(models.Student, student_id)
     if student is None:
         raise HTTPException(status_code=404, detail="student_not_found")

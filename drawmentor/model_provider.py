@@ -64,6 +64,7 @@ class OpenAIModelProvider:
         settings = get_settings()
         self.model = model or settings.openai_model
         self.api_key = settings.openai_api_key
+        self.tls_verify: bool | str = settings.effective_tls_verify
         if not self.api_key:
             raise RuntimeError("OPENAI_API_KEY is required when MODEL_PROVIDER=openai")
 
@@ -111,7 +112,7 @@ class OpenAIModelProvider:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        async with httpx.AsyncClient(timeout=60, verify=False) as client:
+        async with httpx.AsyncClient(timeout=60, verify=self.tls_verify) as client:
             response = await client.post(
                 "https://api.openai.com/v1/responses",
                 headers=headers,

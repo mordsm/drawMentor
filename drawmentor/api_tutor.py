@@ -23,7 +23,9 @@ from drawmentor.knowledge_base import (
     search_knowledge_base,
 )
 from drawmentor.planner import PACE_SETTINGS, build_personalized_plan
+from drawmentor.rate_limit import enforce_daily_ai_budget, enforce_rate_limit, record_api_usage
 from drawmentor.repositories import DrawMentorRepository
+from drawmentor.security import AuthPrincipal, decode_access_token, enforce_student_access, get_current_principal
 from drawmentor.services.llm_wiki_bridge import LLMWikiBridge
 from drawmentor.skill_graph import get_skill_graph_payload, normalize_skill_id
 from drawmentor.svg_demos import build_skill_demonstration
@@ -122,7 +124,12 @@ def get_skills_graph(
 
 
 @tutor_router.get("/students/{student_id}/plan")
-def get_student_personalized_plan(student_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+def get_student_personalized_plan(
+    student_id: str,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    enforce_student_access(student_id, principal)
     repo = DrawMentorRepository(db)
     student = repo.get_student(student_id)
     if student is None:
@@ -230,7 +237,12 @@ def log_practice_time(
 
 
 @tutor_router.get("/students/{student_id}/analytics")
-def get_student_analytics(student_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+def get_student_analytics(
+    student_id: str,
+    db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    enforce_student_access(student_id, principal)
     repo = DrawMentorRepository(db)
     student = repo.get_student(student_id)
     if student is None:
@@ -299,7 +311,9 @@ def query_llm_wiki(q: str = Query(default="")) -> dict[str, Any]:
 def create_coaching_session(
     request: CreateCoachingSessionRequest,
     db: Session = Depends(get_db),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> dict[str, Any]:
+    enforce_student_access(request.student_id, principal)
     mgr = _make_coaching_manager(db)
     try:
         return mgr.create_session(
@@ -386,19 +400,38 @@ async def coaching_level1_step_capture(
     image_quality_hint: str | None = Form(default=None),
     db: Session = Depends(get_db),
     provider=Depends(get_model_provider),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> dict[str, Any]:
     mgr = _make_coaching_manager(db, provider)
-    image_bytes = await file.read()
     try:
-        return await mgr.submit_step_capture(
-            session_id=session_id,
-            image_bytes=image_bytes,
-            mime_type=file.content_type or "image/png",
-            student_note=student_note,
-            image_quality_hint=image_quality_hint,
-        )
+        sess_row = mgr.get_session(session_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    enforce_student_access(sess_row.student_id, principal)
+    enforce_rate_limit(bucket_key=sess_row.student_id, is_ai_endpoint=True)
+    is_mock = bool(getattr(provider, "is_mock", False))
+    est_cost = 0.0 if is_mock else 0.0031
+    enforce_daily_ai_budget(db, student_id=sess_row.student_id, estimated_call_cost_usd=est_cost, is_mock=is_mock)
+
+    image_bytes = await file.read()
+    res = await mgr.submit_step_capture(
+        session_id=session_id,
+        image_bytes=image_bytes,
+        mime_type=file.content_type or "image/png",
+        student_note=student_note,
+        image_quality_hint=image_quality_hint,
+    )
+    record_api_usage(
+        db,
+        student_id=sess_row.student_id,
+        endpoint="/coaching/step-capture",
+        model_provider=res.get("model_provider", "mock"),
+        model_name=res.get("model_name"),
+        estimated_cost_usd=est_cost if res.get("status") == "success" and not is_mock else 0.0,
+        latency_ms=float(res.get("latency_ms", 0.0)),
+        status_code=200 if res.get("status") != "provider_failed" else 502,
+    )
+    return res
 
 
 @tutor_router.post("/coaching/sessions/{session_id}/frame")
@@ -411,8 +444,19 @@ async def coaching_camera_frame(
     bypass_cooldown: bool = Form(default=False),
     db: Session = Depends(get_db),
     provider=Depends(get_model_provider),
+    principal: AuthPrincipal = Depends(get_current_principal),
 ) -> dict[str, Any]:
     mgr = _make_coaching_manager(db, provider)
+    try:
+        sess_row = mgr.get_session(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    enforce_student_access(sess_row.student_id, principal)
+    enforce_rate_limit(bucket_key=sess_row.student_id, is_ai_endpoint=True)
+    is_mock = bool(getattr(provider, "is_mock", False))
+    est_cost = 0.0 if is_mock else 0.0025
+    enforce_daily_ai_budget(db, student_id=sess_row.student_id, estimated_call_cost_usd=est_cost, is_mock=is_mock)
+
     image_bytes = await file.read()
     client_metrics = None
     if client_metrics_json:
@@ -420,18 +464,27 @@ async def coaching_camera_frame(
             client_metrics = json.loads(client_metrics_json)
         except json.JSONDecodeError:
             client_metrics = None
-    try:
-        return await mgr.process_camera_frame(
-            session_id=session_id,
-            image_bytes=image_bytes,
-            mime_type=file.content_type or "image/png",
-            image_quality_hint=image_quality_hint,
-            client_metrics=client_metrics,
-            student_activity_state=student_activity_state,
-            bypass_cooldown=bypass_cooldown,
+    res = await mgr.process_camera_frame(
+        session_id=session_id,
+        image_bytes=image_bytes,
+        mime_type=file.content_type or "image/png",
+        image_quality_hint=image_quality_hint,
+        client_metrics=client_metrics,
+        student_activity_state=student_activity_state,
+        bypass_cooldown=bypass_cooldown,
+    )
+    if res.get("analyzed"):
+        record_api_usage(
+            db,
+            student_id=sess_row.student_id,
+            endpoint="/coaching/frame",
+            model_provider=res.get("model_provider", "mock"),
+            model_name=res.get("model_name"),
+            estimated_cost_usd=est_cost if not is_mock else 0.0,
+            latency_ms=float(res.get("latency_ms", 0.0)),
+            status_code=200 if res.get("status") != "provider_failed" else 502,
         )
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return res
 
 
 @tutor_router.post("/coaching/sessions/{session_id}/question")
@@ -454,6 +507,45 @@ async def coaching_student_question(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@tutor_router.post("/coaching/sessions/{session_id}/transcribe")
+async def coaching_server_stt_transcribe(
+    session_id: str,
+    file: UploadFile = File(...),
+    language: str = Form(default="he"),
+    ask_immediately: bool = Form(default=True),
+    db: Session = Depends(get_db),
+    provider=Depends(get_model_provider),
+    principal: AuthPrincipal = Depends(get_current_principal),
+) -> dict[str, Any]:
+    """Level 3 server-side audio transcription fallback when browser Web Speech API is unavailable."""
+    from drawmentor.coaching.voice_stt import transcribe_audio_bytes
+
+    mgr = _make_coaching_manager(db, provider)
+    try:
+        sess_row = mgr.get_session(session_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    enforce_student_access(sess_row.student_id, principal)
+    if not sess_row.media_consent_granted:
+        raise HTTPException(status_code=403, detail="media_consent_required")
+
+    audio_bytes = await file.read()
+    stt = await transcribe_audio_bytes(
+        audio_bytes=audio_bytes,
+        filename=file.filename or "voice.webm",
+        mime_type=file.content_type or "audio/webm",
+        language=language,
+    )
+    out: dict[str, Any] = {"session_id": session_id, "stt": stt.to_dict()}
+    if stt.status == "success" and stt.transcript and ask_immediately:
+        out["tutor_response"] = await mgr.answer_student_question(
+            session_id=session_id,
+            question_text=stt.transcript,
+            input_mode="voice_server_stt",
+        )
+    return out
+
+
 @tutor_router.get("/coaching/sessions/{session_id}/events")
 def list_coaching_events(session_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
     mgr = _make_coaching_manager(db)
@@ -472,14 +564,33 @@ async def coaching_realtime_websocket(
     provider=Depends(get_model_provider),
 ) -> None:
     """Level 3 bidirectional real-time WebSocket channel (camera frames, voice Q&A, barge-in, controls)."""
-    await websocket.accept()
+    settings = get_settings()
     mgr = _make_coaching_manager(db, provider)
     try:
-        session_payload = mgr.serialize_session(mgr.get_session(session_id))
+        sess_row = mgr.get_session(session_id)
     except KeyError:
+        await websocket.accept()
         await websocket.send_json({"type": "error", "detail": "session_not_found"})
         await websocket.close(code=4404)
         return
+
+    if settings.effective_auth_mode == "token":
+        token = websocket.query_params.get("token")
+        if not token:
+            auth_h = websocket.headers.get("authorization") or ""
+            if auth_h.lower().startswith("bearer "):
+                token = auth_h[7:].strip()
+        try:
+            principal = decode_access_token(token or "")
+            if principal.role != "admin" and principal.student_id != sess_row.student_id:
+                await websocket.close(code=4403)
+                return
+        except Exception:
+            await websocket.close(code=4401)
+            return
+
+    await websocket.accept()
+    session_payload = mgr.serialize_session(sess_row)
 
     await websocket.send_json({"type": "session_connected", "session": session_payload})
     try:

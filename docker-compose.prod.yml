@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: drawmentor
+      POSTGRES_USER: drawmentor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drawmentor"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
+  drawmentor:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    env_file:
+      - .env.production
+    environment:
+      PRODUCTION_MODE: "true"
+      AUTH_MODE: "token"
+      OPENAI_TLS_VERIFY: "true"
+      EXPOSE_PUBLIC_IMAGES_MOUNT: "false"
+      DATABASE_URL: postgresql+psycopg2://drawmentor:${POSTGRES_PASSWORD}@postgres:5432/drawmentor
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - drawing_images:/app/data/images
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - drawmentor
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DRAWMENTOR_DOMAIN: ${DRAWMENTOR_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pg_data:
+  drawing_images:
+  caddy_data:
+  caddy_config:
